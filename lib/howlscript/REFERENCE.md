@@ -31,14 +31,17 @@ for any snippet.
 A comment starts with `--` and runs to the end of the line. There are no block
 comments: `--[[` starts an ordinary line comment.
 
-`--` right after a name or `]` is the decrement operator, so a comment after code
-needs a space before it: write `x -- note`, not `x--note`.
+`--` right after a name or `]` is the decrement operator, which ends the statement.
+So a comment after code needs a space before it: write `x -- note`, not `x--note`.
+`--` touching any other code is an error, as it can only be a comment missing its
+space.
 
 ```howl
 x = 1 -- a comment, after a space
 x--             -- decrements x
 t[i]--          -- decrements t[i]
-x--note         -- error: unexpected 'note'
+x--note         -- error: a comment after code needs a space before it, as in 'x -- note'
+y = f()--note   -- error: a comment after code needs a space before it, ...
 ```
 
 ### Names and keywords
@@ -79,11 +82,16 @@ right after a number is an error, as in `12abc`.
 
 ### Strings
 
-- **Quoted strings:** `'single'` and `"double"` quoted strings take Lua's escapes.
-  They can span lines, and keep the line breaks.
+- **Quoted strings:** `'single'` and `"double"` quoted strings take LuaJIT's escapes:
+  `\n` and the other letters, `\\`, `\"`, `\'`, a backslash before a line break,
+  `\ddd` up to `\255`, `\xXX`, `\u{XXX}` up to `\u{10FFFF}` and `\z`, which skips the
+  whitespace after it. Any other escape is an error. They can span lines, and keep
+  the line breaks.
 - **Interpolation:** double quoted strings interpolate `#{expr}`, so `"#{a} + #{b}"` is
   `tostring(a) .. " + " .. tostring(b)`. The expression can hold strings and braces
-  of its own, and an empty `#{}` is an error. Single quoted strings don't interpolate.
+  of its own, and an empty `#{}` is an error. `\#` is a `#` that doesn't start an
+  interpolation, so `"\#{x}"` is the text `#{x}`. Single quoted strings don't
+  interpolate, and `\#` is an error in them.
 - **Long strings:** `[[long]]` strings work as in Lua. Their text is used as it is,
   without escapes or interpolation, and a line break right after `[[` is dropped.
   They have no levels (`[==[long]==]`), so text that contains `]]` goes in a quoted
@@ -94,7 +102,9 @@ name = 'Howl'
 greeting = "Hello, #{name}!"
 summary = "#{#items} items, #{sum(items)} in total"   -- any expression
 pattern = '#{x}'           -- single quotes: the text #{x}, as it is
+also = "\#{x} is #{x}"     -- the text #{x}, then x
 row = 'a\tb\n'
+bad = '\['                 -- error: invalid escape '\['
 two_lines = 'one
 two'                       -- 'one\ntwo'
 ffi.cdef([[
@@ -118,11 +128,19 @@ Lua's operators, with Lua's precedence, from lowest to highest:
 | `^` | right associative |
 
 As in Lua, the unary operators bind tighter than comparisons, and `^` binds tighter
-than unary minus:
+than unary minus. So `not a == b` would compare `not a` with `b`, which is an error:
 
 ```howl
-x = not a == b    -- (not a) == b; write a != b
+x = not a == b    -- error: 'not' binds tighter than '==', so this compares the negated left side; write '!=', ...
+x = a != b        -- or not (a == b)
 y = -2^2          -- -(2^2), which is -4
+```
+
+`c and a or b` picks `a` or `b`, unless `a` is false or nil: `or` then gives `b`.
+With a literal `nil` or `false` as `a` that's always the case, so it's an error:
+
+```howl
+x = ready and nil or 'later'   -- error: 'c and nil or d' always gives d, since nil counts as false; use an if statement
 ```
 
 There are no bitwise operators and no `//`, as LuaJIT has neither; use the `bit`
@@ -159,7 +177,8 @@ The headers of `if`, `unless`, `elseif`, `while`, `for`, `with`, `switch`, `when
 
 Inside `{ }` and the parentheses of a call, a line break separates entries, like a
 comma, and the indentation of the lines doesn't matter. Inside grouping parentheses,
-`[ ]` indexes and list comprehensions, a line break is just whitespace.
+`[ ]` indexes and list comprehensions, a line break is just whitespace, and a line
+starting with `.field`, `:method()` or `[index]` continues the chain before it.
 
 ```howl
 size = {
@@ -168,6 +187,23 @@ size = {
 }
 total = (price
   + shipping)         -- in grouping parentheses, the line break is whitespace
+name = (path
+  :lower()
+  :gsub('%s', '_'))   -- and chains continue
+```
+
+A line starting with `-` in call arguments or a table would continue the line
+before inside grouping parentheses, so after a line that doesn't end with `,` it's
+an error. End the line before with `,` for a new entry, or with the operator to
+continue it:
+
+```howl
+f(price
+  - discount)         -- error: a line starting with '-' is unclear here: end the line before with ',' ...
+f(price -
+  discount)           -- one argument
+offsets = {1,
+  -1}                 -- two entries
 ```
 
 A block can open inside brackets. Its lines must be indented deeper than the line
@@ -270,12 +306,19 @@ a, b = b, a
 - **Targets:** names, fields, indexes, `@x`, `@@x`, `.x` in a `with` block, and
   destructuring patterns. The result of a call can't be assigned to.
 - **Update operators:** `+=` and the others, `++` and `--` work on a single target,
-  and not on a pattern. They evaluate the target's object and key once. Like any
-  first assignment, one on a new name declares a local: `count += 1` is
-  `local count = count + 1`, reading the global `count`. To update a global, go
-  through `_G`, as in `_G.count += 1` (see [Globals](#globals)).
+  and not on a pattern. They evaluate the target's object and key once. A name they
+  update must be a visible local, as there's nothing to update otherwise. To update
+  a global, go through `_G`, as in `_G.count += 1` (see [Globals](#globals)).
+- **Values:** more values than targets is an error, as Lua would drop the extra ones.
+  Fewer is fine: the remaining targets get the further values of a last call, or
+  nil.
 - **A statement:** assignment is not an expression. `a = b = 1` is an error, and so is
   `if x = f()`.
+
+```howl
+total += 1           -- error: 'total' isn't a local, so there's nothing to update; assign it first, ...
+x = 1, 2             -- error: 2 values are assigned to 1 target, so this one would be dropped
+```
 
 ### Visibility
 
@@ -285,7 +328,9 @@ the right-hand side of `x = x + 1` for a new `x` reads the global `x`. That's ho
 global is made local, as in `tonumber = tonumber`. There are two exceptions, where
 the new names are visible in their own value:
 
-- **Functions:** when one of the values is a function, so that it can call itself.
+- **Functions:** in the functions among the values, so that a function can call
+  itself. The other values still see the outer names, so in
+  `tostring, f = tostring, -> f`, the first value is the global `tostring`.
 - **Blocks:** when the value is a `with` block or a comprehension.
 
 ```howl
@@ -326,7 +371,8 @@ print(status)           -- 'go'
 ### Declarations
 
 `local a, b` declares names up front, for example for functions that call each other.
-`local a, b = 1, 2` also assigns. It can shadow a visible local on purpose.
+`local a, b = 1, 2` also assigns. It can shadow a visible local on purpose, also one
+declared before in the same block.
 
 ```howl
 local is_even, is_odd           -- declared up front, so each can call the other
@@ -441,7 +487,8 @@ noop = ->
   body, as in `new: (size) => @size = size`.
 - **Defaults:** any parameter except `...` can have a default, used when the argument
   is `nil`. Parameters are handled in the order they're written, so a default can use
-  earlier parameters.
+  earlier parameters. Using a later one is an error, as it isn't set yet, unless
+  that's in a function in the default, which runs later.
 - **`...`** is only available in functions that take it, not in functions nested in
   them, and at the top of a file.
 
@@ -495,29 +542,37 @@ The names a pattern declares are parameters, so they follow the shadowing rule (
 
 A function returns the value of its last statement when that's an expression, such
 as a call, a value, a `with` block or a comprehension, or a list of them (`-> a, b`).
-A statement without a value, such as an assignment, returns nothing.
+A statement without a value, such as an assignment or a loop, returns nothing.
 
 ```howl
 pair = -> 1, 2                    -- returns 1 and 2
 double = (x) -> x * 2             -- returns x * 2
 store = (t, v) -> t.value = v     -- returns nothing: an assignment has no value
+show = (t) ->
+  for x in *t
+    print(x)                      -- returns nothing: a loop has no value
 ```
 
 `if`, `unless`, `switch`, `do` and loops have no value (see
-[Blocks as values](#blocks-as-values)). So a function ending in an `if`, `unless`,
-`switch` or `do` returns only what its body returns with `return`, and a value or a
-call ending one of its branches is an error, since it would look returned:
+[Blocks as values](#blocks-as-values)). So a function ending in one returns only
+what its body returns with `return`. A call ending one of the branches is just
+called, while a value there would do nothing, so it's an error suggesting `return`:
 
 ```howl
+report = (ok) ->
+  if ok
+    log.info('done')    -- called, and nothing is returned
+  else
+    log.error('failed')
+
 sign = (n) ->
   if n < 0
-    -1            -- error: the 'if' ending this function gives no value, so write 'return' before this to return it
+    -1                  -- error: the 'if' ending this function gives no value, so this does nothing; write 'return' before it to return it
   else
     1
 ```
 
-Write `return` where a value is meant to be returned. When nothing is, end the
-function with a bare `return`, which makes the `if` no longer the last statement:
+Write `return` where a value is meant to be returned:
 
 ```howl
 sign = (n) ->
@@ -527,13 +582,6 @@ sign = (n) ->
     return 1
   else
     return 0
-
-report = (ok) ->
-  if ok
-    log.info('done')
-  else
-    log.error('failed')
-  return          -- without it, both calls are errors
 ```
 
 A statement modifier is different: `(v) -> f(v) if v` returns `f(v)` when `v` holds,
@@ -543,7 +591,8 @@ and nothing otherwise (see [Statement modifiers](#statement-modifiers)).
 
 A file returns the value of its last statement too, so a module can end with its
 table: `{:open, :close}`. A class ending a file or function gives the class, so a
-module can also end with its class.
+module can also end with its class. A file ending in an `if`, `unless`, `switch` or
+`do` returns nothing, as a function does.
 
 ### `@` and `@@`
 
@@ -614,8 +663,28 @@ make()('a').value:upper()
 - **No method references:** `obj:m` without a call is an error. Wrap it in a function
   instead: `(...) -> obj:m(...)`.
 - **Chains:** `.x`, `[k]`, `(args)`, `:m(args)` and string calls must touch what they
-  apply to, so a chain can't be split over lines. A line starting with `.` or `:` is
-  a statement of a [`with`](#with) block.
+  apply to. So a chain can only be split over lines inside grouping parentheses,
+  where a line can start with `.x`, `:m(args)` or `[k]` (see [Layout](#layout)).
+  Elsewhere, a line starting with `.` or `:` is a statement of a [`with`](#with)
+  block.
+
+### Nil guards
+
+A `?` after a receiver, touching it and the `.`, `[` or `:` after it, guards the
+rest of the chain: `a?.b` reads `a.b` only when `a` holds, and gives `a` otherwise,
+just as `a and a.b` does. So `nil` and `false` stay as they are.
+
+```howl
+title = editor?.buffer?.title     -- nil without an editor or a buffer
+size = config?.sizes[1]           -- the rest of the chain is guarded too
+window?:close()                   -- a call made only when window holds
+```
+
+- **Receivers:** a name, or fields and simple indexes of one, are read again, as in
+  `a and a.b`, so a property getter there runs twice. Any other receiver, such as a
+  call, is evaluated once.
+- **Not a target:** a chain with `?` can't be assigned to or updated.
+- **Only these:** a `?` must be followed by `.`, `[` or `:`, so there's no `f?()`.
 
 ### Named arguments
 
@@ -801,13 +870,15 @@ with window
 ### Loops
 
 - **Numeric:** `for i = start, stop[, step]`, as in Lua.
-- **Generic:** `for a, b in exprs`, as in Lua.
+- **Generic:** `for a, b in exprs`, as in Lua. A table literal or comprehension
+  there is an error, as it can't be called: go over its values with `*`, or its keys
+  and values with `pairs`.
 - **Over a list:** `for x in *list` goes over the values of `list`, from 1 to `#list`,
   with a single loop variable. `list` and its length are taken once, before the loop,
   so values added to `list` in the body aren't visited. A slice limits it:
   `*list[start, stop, step]`, where each part is optional (`*t[2,]`, `*t[,,2]`). A
   negative stop counts from the end, as `#list + stop`, so `*t[1, -1]` leaves out the
-  last value. Slices only work here.
+  last value. A negative start is an error. Slices only work here.
 - **Destructuring:** loop variables can be patterns: `for {a, b} in *pairs_list`.
 - **`while c`** loops while `c` holds.
 - **Bodies:** the body follows `do` on the same line, or is an indented block.
@@ -828,6 +899,11 @@ With `t = {10, 20, 30, 40, 50}`:
 
 `s = t[1, 2]` is an error, as slices only work in loops and comprehensions.
 
+```howl
+for x in *t[-2,]      -- error: a slice can't start at a negative index; only its stop counts from the end
+for x in {1, 2}       -- error: a table can't be looped over directly; go over its values with '*', ...
+```
+
 ### Statement modifiers
 
 A statement can end with a modifier: `if cond`, `unless cond`, or `for x in xs`, which
@@ -846,6 +922,9 @@ statement:
   condition holds, so `(v) -> v if v` returns `v`, or nothing.
 - **Statements:** `return x if c` returns only when `c` holds, and `x = 1 if c`
   assigns only then. It declares `x` outside the condition, where it can be used.
+- **Loops:** a `for` modifier also declares an assigned name before the loop, so
+  `last = x for x in *t` leaves the last value in `last`. `return x` returns the
+  first value, which makes `return x for x in *t if ok(x)` a search.
 - **Binding:** a modifier binds to the innermost inline body, so in
   `handler: (f) -> open(f) if f` the `if` is part of the function. So does a `for`
   modifier, also inside brackets: in `{add: (t) -> total += x for x in *t}` the loop
@@ -861,12 +940,15 @@ print(label)                  -- 'item', or nil
 first = (t) -> t[1] if t      -- returns t[1] when t holds, and nothing otherwise
 fns = [(-> x) for x in *items]  -- a list of functions, one per item
 fns = [-> x for x in *items]    -- error: a one-line function followed by 'for' is unclear here; ...
+find = (t) -> return x for x in *t if x.ok   -- the first x that's ok, or nothing
+last = x for x in *items        -- local last; then the loop, assigning each x
 ```
 
 ### Blocks as values
 
 Only `with` blocks and comprehensions are values. A `with` block gives its target,
-and a comprehension the table it builds:
+and a comprehension the table it builds. (A class isn't a value, but one ending a
+file or function gives the class, see [Returning](#returning).)
 
 ```howl
 window = with Window()
@@ -899,12 +981,17 @@ show = (t) ->
   statement where it's a value: the last statement of a function, a file, or a block
   whose value is used. The last statement in the body of an `if`, `unless`,
   `switch`, `do` or loop isn't such a place.
+- **Unused locals:** a local that's never read is a warning, not an error, so code
+  with one still loads and runs. `--lint` reports it, and so does the editor.
+  Parameters, loop variables, classes and names starting with `_` aren't checked.
 
 ```howl
 a == b                -- error: this expression does nothing; only calls can be statements
 f = ->
   return 1
   print('never')      -- error: unreachable code after 'return'
+g = ->
+  result = compute()  -- warning: 'result' is never used; remove it, or start its name with '_'
 ```
 
 ## Comprehensions
@@ -918,9 +1005,12 @@ inverse = {v, k for k, v in pairs({x: 1, y: 2})}  -- {'x', 'y'}: 1 maps to 'x', 
 pairs_table = {unpack(p) for p in *{{'a', 1}, {'b', 2}}}  -- {a: 1, b: 2}
 ```
 
-- **List:** `[expr for ...]` collects the values of `expr` into a list.
+- **List:** `[expr for ...]` collects the values of `expr` into a list. One that
+  starts with another needs a space between the brackets, `[ [y for y in *x] for x in *t]`, as
+  `[[` starts a long string.
 - **Table:** `{key, value for ...}` sets `key` to `value`. With a single expression,
-  `{expr for ...}`, `expr` returns both the key and the value.
+  `{expr for ...}`, `expr` returns both the key and the value, so it must be a call
+  or `...`: `{x for x in *t}` would give no values, and is an error.
 - **Clauses:** a comprehension takes a single `for` clause, of any of the
   [loop](#loops) forms, including slices. An `if` or `unless` after it skips values.
   A second `for` or filter is an error: nest `for` loops to go over several lists, and
@@ -977,7 +1067,8 @@ print(BackPack.count)        -- 1
   and its name is a plain name, not a field.
 - **Members:** `name: value`, `'text': value` and `[expr]: value` add a member, and
   `:name` is short for `name: name`. `@name: value` sets a class variable, such as a
-  class method.
+  class method. Giving a member or class variable by name twice in a class is an
+  error.
 - **Properties:** `get name: value` and `set name: value` give the getter and the
   setter of a property (see [Properties](#properties)).
 - **Metamethods:** `meta {...}` gives the metamethods of the instances (see
@@ -1220,10 +1311,13 @@ This compares Howlscript with MoonScript 0.5.0, the version in `lib/ext/moonscri
 | An `__index` member is ignored, as the base's `__index` is set to the base afterwards | `__index` and `__newindex` in `meta` are fallbacks for keys the instance doesn't have (see [Metamethods](#metamethods)). |
 | `f[[text]]` calls `f` | An error: write `f([[text]])`, or `f [[text]]` in a statement. |
 | `x = f {a}, b` passes `{a}` and `b` to `f` | Passes only the table, as in Lua: `x = f({a}), b`. Only at the start of a statement does `f {a}, b` pass both. |
-| `x--note` is a comment | A decrement followed by `note`. Write `x -- note`. |
+| `x--note` and `f()--note` are comments | An error: a comment after code needs a space before it. Write `x -- note`. |
+| `count += 1` on a name that isn't a local declares one, `local count = count + 1`, reading the global | An error: there's nothing to update. Update a global through `_G`. |
+| `x = 1, 2` drops the extra value | An error, as there are more values than targets. |
+| `f(a⏎  -b)` passes `a` and `-b` | An error, as in grouping parentheses the line would continue the one before: end the line before with `,` or the operator. |
 | `unless a ... elseif b` | `unless` takes an `else` but no `elseif`. |
 | `if`, `unless` and `switch` are values: `label = if n == 1 then 'item' else 'items'`, `return if c then a else b` | Statements without a value, so using one as a value is an error. Assign or return in the branches. |
-| A function ending in an `if`, `unless`, `switch` or `do` returns the value its body ends with | It returns only what the body returns with `return`; a value or a call ending a branch is an error. A statement modifier at the end, as in `-> f(x) if x`, still passes on its value. |
+| A function ending in an `if`, `unless`, `switch` or `do` returns the value its body ends with | It returns only what the body returns with `return`: a call ending a branch is just called, and a value there is an error. A statement modifier at the end, as in `-> f(x) if x`, still passes on its value. |
 | Loops are values: `doubled = for x in *t` collects a list | Statements without a value; collect with a comprehension. |
 | Comprehensions and `for` modifiers filter with `when`: `[x for x in *t when x > 0]` | With `if` or `unless`: `[x for x in *t if x > 0]`. `when` there is an error; it only starts the cases of a `switch`. |
 | A comprehension takes several `for` and `when` clauses: `[{x, y} for x in *xs for y in *ys]` | A single `for`, with at most one filter. Nest `for` loops instead, and combine conditions with `and`. |
@@ -1232,6 +1326,7 @@ This compares Howlscript with MoonScript 0.5.0, the version in `lib/ext/moonscri
 | A class body adds all its members before running its other statements | It runs top to bottom (see [Classes](#classes)). |
 | `goto` can be a variable name | An error, like the other Lua keywords Howlscript doesn't use. |
 | `import`, `from`, `using` and `extends` are reserved | They're ordinary names; `extends` only means something after a class name. |
+
 These MoonScript 0.5.0 bugs are fixed:
 
 - **Update operators:** `t[f()] += 1` and `f().n += 1` call `f` twice. Howlscript
@@ -1239,6 +1334,10 @@ These MoonScript 0.5.0 bugs are fixed:
 - **Destructuring among other targets:** in `a, {:b}, c = f()`, `b` and `c` get nil.
   In Howlscript, `b` is read from `f`'s second value, and `c` is its third value.
 - **Lua keywords as method names:** `obj\end!` and `@end` compile to invalid Lua.
+- **Functions among several values:** in `tostring, f = tostring, -> 1`, the new
+  local `tostring` is declared before the values, so it's assigned nil. In
+  Howlscript only the functions see the new names.
+- **`\#`:** `"\#{x}"` compiles to invalid Lua. In Howlscript it's the text `#{x}`.
 
 Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complaint:
 
@@ -1251,6 +1350,18 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **`...`:** using `...` in a function that doesn't take it.
 - **`self`:** using `@` or `@@` with no `self` around.
 - **`super`:** using `super` outside a class method, or in a class without a parent.
+- **`not` in comparisons:** `not a == b`, which compares `not a` with `b`.
+- **`c and nil or d`:** with a literal `nil` or `false` in the middle, which always
+  gives `d`.
+- **Escapes:** invalid ones, like `'\['`, which MoonScript passes on to Lua.
+- **Slices:** a negative start, as in `*t[-2,]`, which MoonScript loops over from
+  index -2.
+- **Loops over a table:** `for x in {1, 2}`, where a `*` or `pairs` is missing.
+- **Table comprehensions:** a single expression that can't give both the key and
+  the value, as in `{x for x in *t}`, which builds an empty table.
+- **Defaults:** a default using a later parameter, which isn't set yet.
+- **Class members:** a member or class variable given twice in a class.
+- **Unused locals:** as warnings (see [Statement checks](#statement-checks)).
 
 ### Left out
 
@@ -1274,6 +1385,11 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 
 - **`++` and `--`:** `x++` and `t.count--` add or subtract 1. They're statements, so
   `y = x++` is an error.
+- **`?`:** `a?.b`, `a?[k]` and `a?:m()` guard the rest of the chain, as
+  `a and a.b` does (see [Nil guards](#nil-guards)).
+- **Chains over lines:** inside grouping parentheses, a line can start with
+  `.field`, `:method()` or `[index]`, continuing the chain before it. MoonScript
+  0.5.0 can't parse that.
 - **`local a = value`:** declares and assigns. MoonScript's `local` only declares, and
   `local a = 1` doesn't parse.
 - **Destructured parameters:** a parameter can be a pattern that takes its argument

@@ -13,12 +13,14 @@ local function new(parent)
   return setmetatable({
     parent = parent,
     names = {},
+    decls = {}, -- every declaration, in order, also those shadowed in the scope
   }, Scope)
 end
 
 function Scope:declare(name, line)
-  local decl = { line = line }
+  local decl = { name = name, line = line }
   self.names[name] = decl
+  self.decls[#self.decls + 1] = decl
   return decl
 end
 

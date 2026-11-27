@@ -20,8 +20,11 @@ howl.util.lpeg_lexer ->
   -- be fields and keys
   lua_keyword = c('error', -after_access * word { 'end', 'function', 'goto', 'repeat', 'until' })
 
-  -- '--' touching a name or ']' decrements, anywhere else it starts a comment
-  decrement = c('operator', B(alnum + S'_]') * '--')
+  -- '--' touching a name or ']' decrements, which ends a statement. Touching other
+  -- code it's a comment without its space, an error. A number or keyword before it
+  -- looks like a name here, so `10--` and `nil--` are styled as decrements.
+  decrement = c('operator', B(alnum + S'_]') * '--' * #(blank + eol + P(-1)))
+  touching_comment = c('error', B(alnum + S'_])}"\'') * '--' * scan_until(eol))
   comment = c('comment', P'--' * scan_until(eol))
 
   hexadecimal_number = P'0' * S'xX' * xdigit^1 * (P'.' * xdigit^1)^0 * (S'pP' * S'-+'^0 * xdigit^1)^0
@@ -34,7 +37,7 @@ howl.util.lpeg_lexer ->
 
   operator = c('operator', any {
     any { '->', '=>', '!=', '~=', 'or=', 'and=' },
-    S'+-*/%^#=<>:,.(){}[]'
+    S'+-*/%^#=<>:,.(){}[]?'
   })
 
   -- MoonScript's \ and ! calls, Lua's semicolons and long string levels aren't
@@ -103,7 +106,7 @@ howl.util.lpeg_lexer ->
   P {
     'all'
     all: any {
-      number, key, V'string', decrement, comment, long_string_level, operator, illegal,
+      number, key, V'string', decrement, touching_comment, comment, long_string_level, operator, illegal,
       special, type_def, accessor_def, meta_def, keyword, member, type_name, lua_keyword,
       V'fdecl', cdef, identifier
     }

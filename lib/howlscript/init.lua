@@ -20,17 +20,27 @@ end
 -- and the error as a table: { line, col, len, message }, where `col` is a byte
 -- column and `len`, if known, the length in bytes of what the error is about.
 -- `opts.chunkname` names the source in error messages, as Lua chunk names do
--- ('@path' or '=name').
+-- ('@path' or '=name'). `opts.warnings`, if given, is a list that the warnings
+-- are added to, as tables like the error's, in the order of their positions.
+-- They're about code that compiles but is likely a mistake, like unused locals.
 local function to_lua(source, opts)
   opts = opts or {}
+  local warnings
   local ok, result = xpcall(function()
-    return compiler.compile(parser.parse(lexer.lex(source)), source)
+    local lua
+    lua, warnings = compiler.compile(parser.parse(lexer.lex(source)), source)
+    return lua
   end, function(err)
     if errors.is_compile_error(err) then return err end
     return debug.traceback(err, 2)
   end)
 
-  if ok then return result end
+  if ok then
+    if opts.warnings then
+      for _, w in ipairs(warnings) do opts.warnings[#opts.warnings + 1] = w end
+    end
+    return result
+  end
   if errors.is_compile_error(result) then
     local err = { line = result.line, col = result.col, len = result.len, message = result.message }
     return nil, errors.format(result, source, opts.chunkname), err

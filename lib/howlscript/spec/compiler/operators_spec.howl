@@ -5,8 +5,8 @@
 
 describe 'operators', ->
   it 'have Lua`s precedence', ->
-    assert.same {7, -4, 2, true, 'ab2', false, 1, 0.5}, {run([[
-      1 + 2 * 3, -2^2, (1 + 1) * 1, 1 < 2 and 2 < 3, 'a' .. 'b' .. 1 + 1, not 1 == 2, -2 % 3, 2^-1
+    assert.same {7, -4, 2, true, 'ab2', true, 1, 0.5}, {run([[
+      1 + 2 * 3, -2^2, (1 + 1) * 1, 1 < 2 and 2 < 3, 'a' .. 'b' .. 1 + 1, #'ab' == 2, -2 % 3, 2^-1
     ]])}
 
   it 'associate ^ to the right, and arithmetic to the left', ->
@@ -16,7 +16,7 @@ describe 'operators', ->
 
   it 'give the value of an operand with and and or', ->
     assert.same {1, false, 2, 'd'}, {run([[
-      nil or 1, false and 1, 1 and 2, nil and nil or 'd'
+      nil or 1, false and 1, 1 and 2, nil and 1 or 'd'
     ]])}
 
   it 'keep the grouping of the source', ->
@@ -38,6 +38,22 @@ describe 'operators', ->
       x = 1
       not true, #'abc', -x, - -x
     ]])}
+
+  it 'reject not on the left of a comparison, which negates only that side', ->
+    err = compile_error('x = not a == b')
+    assert.match err, "'not' binds tighter than '==', so this compares the negated left side; write '!='"
+    assert.match err, ':1:5:'
+    assert.match compile_error('x = c and not a != b'), "binds tighter than '!=', so this compares the negated left side; write '=='"
+    assert.match compile_error('x = not a < b'), 'put the comparison in parentheses, as in not %(a < b%)'
+    assert.same {true, true, false}, {run([[
+      a, b = 1, 2
+      not (a == b), (not a) == false, not a and b
+    ]])}
+
+  it 'reject a literal nil or false between and and or, which makes or give its right side', ->
+    assert.match compile_error("x = c and nil or 'd'"), "'c and nil or d' always gives d, since nil counts as false"
+    assert.match compile_error("x = c and false or 'd'"), "'c and false or d' always gives d"
+    assert.equals 'd', run("c = false\nc and 1 or 'd'")
 
   it 'continue an expression on the next line after an operator', ->
     assert.equals 6, run([[

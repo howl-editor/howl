@@ -38,6 +38,16 @@ describe 'assignment', ->
       a, b, c, d, e, g, h
     ]])}
 
+  it 'rejects values beyond the targets, which would be dropped', ->
+    err = compile_error('x = 1, 2')
+    assert.match err, '2 values are assigned to 1 target, so this one would be dropped'
+    assert.match err, ':1:8:'
+    assert.match compile_error('a, b = 1, 2, 3'), '3 values are assigned to 2 targets'
+    assert.match compile_error('local x = 1, f()'), '2 values are assigned to 1 target'
+    assert.match compile_error('{:a} = t, u'), '2 values are assigned to 1 target'
+    -- a table after a name is a call with only the table
+    assert.match compile_error('x = f {1}, 2'), 'a table after a name passes only the table, so this value would be dropped; to pass both, write f%({...}, x%)'
+
   it 'swaps values', ->
     assert.same {2, 1, {a: 2, b: 1}}, {run([[
       a, b = 1, 2
@@ -60,6 +70,15 @@ describe 'assignment', ->
         p, q = 1, -> q
         fact(5), q() == q, p == 1
       ]])}
+
+    it 'includes only the functions among the values, so the others read the outer names', ->
+      env = {gx: 'global', gy: 'y'}
+      assert.same {'global', true, 'y', 'y'}, {run([[
+        gx, f = gx, -> f
+        gy, z, g = gy, gy, ->
+          g
+        gx, f() == f, gy, z
+      ]], env)}
 
     it 'includes its own value when that is a with block or a comprehension', ->
       assert.same {true, true}, {run([[
@@ -134,15 +153,16 @@ describe 'assignment', ->
         calls, t[1].n
       ]])}
 
-    it 'declare a local when the name is new, reading the global', ->
-      assert.match compile('y or= 3'), '^local y = y or 3'
+    it 'are an error on a name that is not a local, suggesting _G for a global', ->
+      err = compile_error('f = ->\n  count += 1')
+      assert.match err, "'count' isn't a local, so there's nothing to update; assign it first, or update the global through _G, as in _G.count %+= 1"
+      assert.match err, ':2:3:'
+      assert.match compile_error('y or= 3'), "'y' isn't a local"
+      assert.match compile_error('n++'), "'n' isn't a local"
       env = {count: 1}
-      assert.same {2, 1}, {run([[
-        f = ->
-          count += 1
-          count
-        f()
-      ]], env), env.count}
+      env._G = env
+      run('_G.count += 1', env)
+      assert.equals 2, env.count
 
     it 'evaluates a complex index only once', ->
       assert.same {1, 5}, {run([[

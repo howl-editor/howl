@@ -47,9 +47,18 @@ describe 'Howlscript lexer', ->
       assert.same { '[', ']', '--' }, result('t[1]--', 'operator')
       assert.same {}, result('x--', 'comment')
 
-    it 'starts a comment otherwise', ->
+    it 'starts a comment after whitespace', ->
       assert.same { '-- c' }, result('x -- c', 'comment')
       assert.same {}, result('x -- c', 'operator')
+      assert.same { '-- c' }, result('x-- -- c', 'comment')
+
+    it 'is an error touching other code, as a comment there needs a space', ->
+      assert.same { '--note' }, result('x--note', 'error')
+      assert.same { '-- c' }, result('(x)-- c', 'error')
+      assert.same { '--' }, result("'s'--", 'error')
+
+  it 'styles ? as an operator', ->
+    assert.same { '?', '.', '?', ':', '(', ')' }, result('a?.b?:c()', 'operator')
 
   it 'handles single quoted strings', ->
     assert.same { "'str'" }, result(" 'str' ", 'string')

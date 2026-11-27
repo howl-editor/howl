@@ -113,6 +113,7 @@ end
 
 local DISCARD = { k = 'discard' }
 local IMPLICIT_RETURN = { k = 'return', implicit = true }
+local FILE_RETURN = { k = 'return', implicit = true, file = true }
 
 -- Lua's metamethods, which a class passes on to its subclasses: Lua looks them up
 -- in the metatable itself, so the base of a subclass needs copies of them.
@@ -233,6 +234,7 @@ local function new(source)
     scope = nil,
     needs_invoke = false,
     needs_class_support = false,
+    warnings = {}, -- see check_unused
   }, Compiler)
 end
 
@@ -250,7 +252,24 @@ function Compiler:push_scope()
 end
 
 function Compiler:pop_scope()
+  self:check_unused(self.scope)
   self.scope = self.scope.parent
+end
+
+-- Warns about the locals of a scope that are never read. Parameters, loop variables
+-- and classes aren't tracked, and nor are names starting with '_'.
+function Compiler:check_unused(scope)
+  for _, decl in ipairs(scope.decls) do
+    if decl.tracked and not decl.used then
+      local w = self.warnings
+      w[#w + 1] = {
+        line = decl.line,
+        col = decl.col,
+        len = #decl.name,
+        message = format("'%s' is never used; remove it, or start its name with '_'", decl.name),
+      }
+    end
+  end
 end
 
 function Compiler:check_name(name, n)
@@ -259,10 +278,84 @@ function Compiler:check_name(name, n)
   end
 end
 
-function Compiler:declare_all(names, line)
+-- Notes that generated code reads `name`, which can be a local.
+function Compiler:uses(name)
+  local decl = self.scope:lookup(name)
+  if decl then decl.used = true end
+end
+
+-- Declares a local assigned or declared at the node `n`, which is tracked for
+-- being used.
+function Compiler:declare(name, n)
+  local decl = self.scope:declare(name, n.line)
+  decl.col = n.col
+  decl.tracked = string.byte(name) ~= 95 -- '_'
+  return decl
+end
+
+-- Declares the names that are targets of an assignment (`targets`, a list of
+-- nodes that can be patterns), or else of a statement `s`.
+function Compiler:declare_all(names, targets, s)
   for _, name in ipairs(names) do
-    self.scope:declare(name, line)
+    self:declare(name, targets and self:target_node(targets, name) or s)
   end
+end
+
+-- The Name node for `name` among assignment targets, including in patterns.
+function Compiler:target_node(targets, name)
+  for _, t in ipairs(targets) do
+    if t.k == 'Name' and t.v == name then return t end
+    if t.k == 'Pattern' then
+      for _, entry in ipairs(t.entries) do
+        local found = self:target_node({ entry.target }, name)
+        if found then return found end
+      end
+    end
+  end
+end
+
+-- Whether the node `n` refers to any of the names in the set `names`, leaving out
+-- functions inside it with `outside_funcs`.
+local function references(n, names, outside_funcs)
+  if n.k == 'Name' and names[n.v] then return true end
+  if outside_funcs and n.k == 'Func' then return false end
+  for _, v in pairs(n) do
+    if type(v) == 'table' and references(v, names, outside_funcs) then return true end
+  end
+  return false
+end
+
+-- For an assignment with functions among its values and new names among its
+-- targets: when another value uses one of the new names, the values that aren't
+-- functions are evaluated into temporaries first. Returns the values to assign.
+function Compiler:hoist_values(values, fresh)
+  local set = {}
+  for _, name in ipairs(fresh) do set[name] = true end
+  local needed = false
+  for _, v in ipairs(values) do
+    if v.k ~= 'Func' and references(v, set) then
+      needed = true
+      break
+    end
+  end
+  if not needed then return values end
+
+  -- a function's inline body takes the rest of the line, so the functions come
+  -- last, and the values before them each give one value
+  local tmps, exprs, out = {}, {}, {}
+  for _, v in ipairs(values) do
+    if v.k == 'Func' then
+      out[#out + 1] = v
+    else
+      tmps[#tmps + 1] = self:tmp('val')
+      out[#out + 1] = raw(tmps[#tmps])
+      exprs[#exprs + 1] = v
+    end
+  end
+  self.E:w('local ' .. concat(tmps, ', ') .. ' = ')
+  self:expr_list(exprs)
+  self.E:w('; ')
+  return out
 end
 
 -- Declares a parameter or loop variable, which may not shadow a visible local,
@@ -297,7 +390,9 @@ end
 function Compiler:super_cls(n, need_method)
   local cls = self.cls
   if not cls or (need_method and not cls.method) then
-    self:error("'super' can only be used in a class method", n)
+    self:error(cls
+      and "'super' can only be used in a class method; define the method as a class item, as in 'name: =>' or '@name: =>'"
+      or "'super' can only be used in a class method", n)
   end
   if not cls.p then
     self:error("'super' needs a parent class, given with 'extends'", n)
@@ -341,12 +436,17 @@ end
 -- Compiles the last statement of a block, sending its value to the sink.
 function Compiler:tail(s, sink, wrap)
   local k = s.k
-  -- an if, unless, switch or do ending a function gives no value, so a value at the
-  -- end of one of its bodies has to be returned explicitly
-  if sink.no_value and (k == 'ExprStmt' or k == 'With') then
-    self:error(format(
-      "the '%s' ending this function gives no value, so write 'return' before this to return it",
-      sink.no_value), k == 'ExprStmt' and s.exprs[1] or s)
+  -- An if, unless, switch or do ending a function gives no value, so the function
+  -- returns only what its bodies return with `return`. A call ending a body is just
+  -- called, but a value there would do nothing: that's an error, suggesting the
+  -- return it likely misses.
+  if sink.no_value and k == 'ExprStmt' then
+    local e = s.exprs[1]
+    if #s.exprs > 1 or not (calls[e.k] or (e.k == 'Safe' and calls[e.e.k])) then
+      self:error(format(
+        "the '%s' ending this function gives no value, so this does nothing; write 'return' before it to return it",
+        sink.no_value), e)
+    end
   end
 
   if k == 'ExprStmt' then
@@ -359,8 +459,9 @@ function Compiler:tail(s, sink, wrap)
     -- a modifier passes on the value of the statement it modifies: -> f(x) if x
     return self:stmt_If(s, sink)
   elseif k == 'If' or k == 'Switch' or k == 'Do' then
+    -- in a file, a value there is reported as doing nothing, without the hint
     local no_value = sink.no_value
-    if sink.implicit then
+    if sink.implicit and not sink.file then
       no_value = k == 'Switch' and 'switch' or k == 'Do' and 'do' or s.unless and 'unless' or 'if'
     end
     return stmt_handlers[k](self, s, no_value and { k = 'discard', no_value = no_value } or nil)
@@ -427,7 +528,7 @@ function Compiler:stmt_If(s, sink)
     end
     if #fresh > 0 then
       E:w('local ' .. concat(fresh, ', ') .. '; ')
-      self:declare_all(fresh, s.line)
+      self:declare_all(fresh, inner.targets, s)
     end
   end
 
@@ -566,6 +667,9 @@ function Compiler:loop_head(s)
     local star, start, stop, step = s.star, nil, nil, nil
     if star.k == 'Slice' then
       start, stop, step, star = star.start, star.stop, star.step, star.obj
+      if start and start.k == 'Unop' and start.op == '-' and start.e.k == 'Number' then
+        self:error("a slice can't start at a negative index; only its stop counts from the end", start)
+      end
     end
     E:w('do local ' .. list .. ' = ')
     self:expr(star)
@@ -627,10 +731,12 @@ function Compiler:loop_head(s)
   return 1
 end
 
+-- Compiles a loop, which gives no value, also at the end of a function.
 function Compiler:loop(s)
   local E = self.E
   local loop = { label = has_continue(s.body) and self:tmp('continue') or nil }
   E:stmt(s.line)
+  self:declare_modifier_targets(s)
   self:push_scope()
   local closes = self:loop_head(s)
   local saved = self.fn.loop
@@ -725,6 +831,9 @@ function Compiler:stmt_ExprStmt(s)
   if value_blocks[e.k] then
     return self:lower(e, DISCARD)
   end
+  if e.k == 'Safe' and calls[e.e.k] then
+    return self:safe_stmt(e, s.line)
+  end
   if not calls[e.k] then
     self:error('this expression does nothing; only calls can be statements', e)
   end
@@ -732,8 +841,21 @@ function Compiler:stmt_ExprStmt(s)
   self:expr(e)
 end
 
+-- Rejects values beyond the targets, which Lua drops.
+function Compiler:check_extra_values(n_targets, values)
+  local extra = values[n_targets + 1]
+  if not extra then return end
+  local before = values[n_targets]
+  if before and before.table_call then
+    self:error("a table after a name passes only the table, so this value would be dropped; to pass both, write f({...}, x)", extra)
+  end
+  self:error(format('%d %s assigned to %d %s, so this one would be dropped', #values,
+    #values == 1 and 'value is' or 'values are', n_targets, n_targets == 1 and 'target' or 'targets'), extra)
+end
+
 function Compiler:stmt_Assign(s)
   local E = self.E
+  self:check_extra_values(#s.targets, s.values)
   for _, t in ipairs(s.targets) do
     if t.k == 'Pattern' then return self:destructure(s) end
   end
@@ -758,8 +880,8 @@ function Compiler:stmt_Assign(s)
   E:stmt(s.line)
 
   -- As in MoonScript, the new names are visible in their own value when it's a
-  -- with block or a comprehension, or when one of the values is a function, which
-  -- can then call itself. Otherwise they're visible after the statement, so
+  -- with block or a comprehension, and in the functions among the values, which
+  -- can then call themselves. Otherwise they're visible after the statement, so
   -- `x = x + 1` reads the global x.
   local block = #values == 1 and value_blocks[values[1].k]
   local func = false
@@ -768,12 +890,19 @@ function Compiler:stmt_Assign(s)
   end
 
   if block or func then
+    -- Only the functions see the new names: other values that use one are
+    -- evaluated into temporaries before the names are declared, so they read the
+    -- outer ones, as in `tostring, f = tostring, -> 1`. Creating a function has no
+    -- side effects, so evaluating them first keeps the order.
+    if func and #fresh > 0 then
+      values = self:hoist_values(values, fresh)
+    end
     local decls = {}
     if #fresh > 0 then
       E:w('local ' .. concat(fresh, ', ') .. (block and '' or '; '))
       for i, name in ipairs(fresh) do
         -- parameters and loop variables in the value may still use the name
-        decls[i] = self.scope:declare(name, s.line)
+        decls[i] = self:declare(name, self:target_node(s.targets, name) or s)
         decls[i].assigning = true
       end
     end
@@ -797,12 +926,23 @@ function Compiler:stmt_Assign(s)
   E:w(' = ')
   self:expr_list(values)
   -- names are visible after the statement, not in its own right-hand side
-  self:declare_all(fresh, s.line)
+  self:declare_all(fresh, s.targets, s)
 end
 
 function Compiler:targets(list)
   for i, t in ipairs(list) do
     if i > 1 then self.E:w(', ') end
+    self:target(t)
+  end
+end
+
+-- An assignment target, which unlike a name read doesn't count as using a local.
+function Compiler:target(t)
+  if t.k == 'Name' then
+    self:check_name(t.v, t)
+    self.E:at(t.line)
+    self.E:w(t.v)
+  else
     self:expr(t)
   end
 end
@@ -884,14 +1024,14 @@ function Compiler:destructure(s)
     end
     for i, leaf in ipairs(leaves) do
       if i > 1 then E:w(', ') end
-      self:expr(leaf.target)
+      self:target(leaf.target)
     end
     E:w(' = ')
     for i, leaf in ipairs(leaves) do
       if i > 1 then E:w(', ') end
       self:expr(leaf.value)
     end
-    self:declare_all(fresh, s.line)
+    self:declare_all(fresh, targets, s)
     return
   end
 
@@ -924,7 +1064,7 @@ function Compiler:destructure(s)
   E:w('; ')
   for i, leaf in ipairs(leaves) do
     if i > 1 then E:w(', ') end
-    self:expr(leaf.target)
+    self:target(leaf.target)
   end
   E:w(' = ')
   for i, leaf in ipairs(leaves) do
@@ -932,7 +1072,7 @@ function Compiler:destructure(s)
     self:expr(leaf.value)
   end
   E:w(' end')
-  self:declare_all(fresh, s.line)
+  self:declare_all(fresh, targets, s)
 end
 
 function Compiler:stmt_Update(s)
@@ -953,13 +1093,12 @@ function Compiler:stmt_Update(s)
   local t = target
   if target.k == 'Name' then
     self:check_name(target.v, target)
-    -- like any first assignment, it declares a local: `local x = x + 1`, where the
-    -- right-hand side still sees the outer x
+    -- MoonScript declares a local here, `local x = x + 1`, which reads the global
+    -- and drops the result at the end of the block
     if self.scope:is_fresh(target.v) then
-      E:w('local ' .. target.v .. ' = ')
-      self:expr({ k = 'Binop', op = s.op, l = target, r = s.value })
-      self.scope:declare(target.v, s.line)
-      return
+      self:error(format(
+        "'%s' isn't a local, so there's nothing to update; assign it first, or update the global through _G, as in _G.%s += 1",
+        target.v, target.v), target, #target.v)
     end
   elseif target.k == 'Field' and target.obj.k ~= 'Super' then
     t = { k = 'Field', obj = once(target.obj), name = target.name, line = target.line }
@@ -1031,10 +1170,13 @@ function Compiler:stmt_Local(s)
   E:stmt(s.line)
   E:w('local ' .. concat(names, ', '))
   if s.values then
+    self:check_extra_values(#names, s.values)
     E:w(' = ')
     self:expr_list(s.values)
   end
-  self:declare_all(names, s.line)
+  for _, n in ipairs(s.names) do
+    self:declare(n.v, n)
+  end
 end
 
 function Compiler:stmt_With(s) self:lower_with(s, DISCARD) end
@@ -1042,14 +1184,37 @@ function Compiler:stmt_For(s) self:loop(s) end
 function Compiler:stmt_ForIn(s) self:loop(s) end
 function Compiler:stmt_While(s) self:loop(s) end
 
+-- `x = v for v in *t` declares x before the loop, where it can be used, as an if
+-- modifier does.
+function Compiler:declare_modifier_targets(s)
+  if not s.modifier then return end
+  local stmt = s.body[1]
+  -- a filter wraps the statement in an if
+  if stmt.k == 'If' and not stmt.decorator then stmt = stmt.bodies[1][1] end
+  if stmt.k ~= 'Assign' then return end
+  local fresh, seen = {}, {}
+  for _, t in ipairs(stmt.targets) do
+    if t.k == 'Name' and self.scope:is_fresh(t.v) and not seen[t.v] then
+      self:check_name(t.v, t)
+      fresh[#fresh + 1] = t.v
+      seen[t.v] = true
+    end
+  end
+  if #fresh > 0 then
+    self.E:w('local ' .. concat(fresh, ', ') .. '; ')
+    self:declare_all(fresh, stmt.targets, s)
+  end
+end
+
 -- Assigned names in a class body are locals of the class body, declared up front
--- so that every method sees them.
+-- so that every method sees them. Returns the names, and the first target node of
+-- each by name.
 local function class_locals(body, scope)
   local names, seen = {}, {}
   local function add(t)
     if t.k == 'Name' and not seen[t.v] and scope:is_fresh(t.v) then
       names[#names + 1] = t.v
-      seen[t.v] = true
+      seen[t.v] = t
     elseif t.k == 'Pattern' then
       for _, entry in ipairs(t.entries) do add(entry.target) end
     end
@@ -1059,7 +1224,7 @@ local function class_locals(body, scope)
       for _, t in ipairs(item.targets) do add(t) end
     end
   end
-  return names
+  return names, seen
 end
 
 -- The name a member's key gives, when it's a name or a plain string.
@@ -1169,6 +1334,10 @@ function Compiler:stmt_Class(s)
     E:w('local ' .. name .. '; ')
     self.scope:declare(name, s.line)
   end
+  -- the class code calls these, which may be locals
+  self:uses('setmetatable')
+  self:uses('rawget')
+  self:uses('rawset')
   E:w(format('do local %s; local %s = {}; %s.__index = %s', c, b, b, b))
   if p then
     E:w('; local ' .. p .. ' = ')
@@ -1176,10 +1345,10 @@ function Compiler:stmt_Class(s)
   end
 
   self:push_scope()
-  local locals = class_locals(s.body, self.scope)
+  local locals, local_nodes = class_locals(s.body, self.scope)
   if #locals > 0 then
     E:w('; local ' .. concat(locals, ', '))
-    self:declare_all(locals, s.line)
+    for _, name in ipairs(locals) do self:declare(name, local_nodes[name]) end
   end
 
   local init = p and format('function(self, ...) return %s.__parent.__init(self, ...) end', c)
@@ -1205,8 +1374,8 @@ function Compiler:stmt_Class(s)
   self.cls = { c = c, b = b, p = p }
 
   -- the lines of the properties, of their accessors (by 'get name' and 'set name'),
-  -- and of the members sharing a name with one
-  local properties, accessors, members = {}, {}, {}
+  -- of the members and of the class variables, by name
+  local properties, accessors, members, classvars = {}, {}, {}, {}
 
   for _, item in ipairs(s.body) do
     if item.k == 'prop' then
@@ -1216,7 +1385,11 @@ function Compiler:stmt_Class(s)
           self:error(format("'%s' is already defined as a property on line %d of this class",
             kn, properties[kn]), item, #kn)
         end
-        members[kn] = members[kn] or item.line
+        if members[kn] then
+          self:error(format("'%s' is already defined on line %d of this class",
+            kn, members[kn]), item, #kn)
+        end
+        members[kn] = item.line
       end
       self:class_member(item.line, item.key, item.value)
     elseif item.k == 'meta' then
@@ -1259,6 +1432,11 @@ function Compiler:stmt_Class(s)
       self.cls.method, self.cls.accessor = nil, nil
       if first then E:w('}') end
     elseif item.k == 'classvar' then
+      if classvars[item.key] then
+        self:error(format("'@%s' is already defined on line %d of this class",
+          item.key, classvars[item.key]), item, #item.key + 1)
+      end
+      classvars[item.key] = item.line
       E:stmt(item.line)
       E:w(c .. field(item.key) .. ' = ')
       self.cls.method, self.cls.static = item.key, true
@@ -1328,6 +1506,8 @@ end
 
 function Compiler:e_Name(e)
   self:check_name(e.v, e)
+  local decl = self.scope:lookup(e.v)
+  if decl then decl.used = true end
   self.E:w(e.v)
 end
 
@@ -1373,6 +1553,103 @@ function Compiler:e_Index(e)
   self.E:w('[')
   self:expr(e.key)
   self.E:w(']')
+end
+
+-- Whether a receiver guarded by '?' can be read again rather than kept in a
+-- temporary: a name, or fields and simple indexes of one.
+local function is_guard_path(e)
+  local k = e.k
+  if k == 'Name' or k == 'Self' or k == 'SelfField' or k == 'ClassField'
+    or k == 'WithField' or k == 'Raw' then
+    return true
+  end
+  if k == 'Field' then return is_guard_path(e.obj) end
+  if k == 'Index' then return is_simple(e.key) and is_guard_path(e.obj) end
+  return false
+end
+
+-- The node of a '?' chain that's built directly on `guard`.
+local function built_on(e, guard)
+  local n = e
+  while n do
+    if n.obj == guard or n.fn == guard then return n end
+    n = n.obj or n.fn
+  end
+end
+
+-- Compiles the parts of a '?' chain with temporaries: each guard into a local
+-- that's checked, and the chain built on the last of them. `last` writes the
+-- chain, given the node to compile. Returns the temporaries, each of which opens an
+-- 'if' that the caller closes.
+function Compiler:safe_steps(e, last)
+  local E = self.E
+  local tmps = {}
+  local prev, prev_tmp
+  for i, guard in ipairs(e.guards) do
+    local tmp = self:tmp('safe')
+    tmps[i] = tmp
+    E:w((i == 1 and 'local ' or ' local ') .. tmp .. ' = ')
+    self:with_receiver(guard, prev, prev_tmp)
+    E:w('; if ' .. tmp .. ' then ')
+    prev, prev_tmp = guard, tmp
+  end
+  self:with_receiver(e.e, prev, prev_tmp, last)
+  return tmps
+end
+
+-- Compiles `n` with the node built on `guard`, if any, reading `tmp` instead.
+function Compiler:with_receiver(n, guard, tmp, write)
+  write = write or function(node) self:expr(node) end
+  local on = guard and built_on(n, guard)
+  if not on then return write(n) end
+  local field = on.obj == guard and 'obj' or 'fn'
+  on[field] = raw(tmp)
+  write(n)
+  on[field] = guard
+end
+
+-- `a?.b` gives a when a is nil or false, and a.b otherwise, as `a and a.b` does.
+function Compiler:e_Safe(e, min)
+  local E = self.E
+  local paths = true
+  for _, guard in ipairs(e.guards) do
+    if not is_guard_path(guard) then paths = false end
+  end
+
+  if paths then
+    local paren = precedence['and'] < min
+    if paren then E:w('(') end
+    for _, guard in ipairs(e.guards) do
+      self:expr(guard, precedence['and'] + 1)
+      E:w(' and ')
+    end
+    self:expr(e.e, precedence['and'] + 1)
+    if paren then E:w(')') end
+    return
+  end
+
+  -- otherwise the receivers are evaluated once, in a function called in place
+  local vararg = self.fn.vararg
+  E:w(vararg and '(function(...) ' or '(function() ')
+  local tmps = self:safe_steps(e, function(node)
+    E:w('return ')
+    self:expr(node)
+  end)
+  -- a guard that doesn't hold is what the chain gives
+  for i = #tmps, 1, -1 do
+    E:w(' else return ' .. tmps[i] .. ' end')
+  end
+  E:w(vararg and ' end)(...)' or ' end)()')
+end
+
+-- A '?' chain ending in a call, as a statement: the call is made only when the
+-- guards hold.
+function Compiler:safe_stmt(e, line)
+  local E = self.E
+  E:stmt(line)
+  E:w('do ')
+  local tmps = self:safe_steps(e)
+  E:w(string.rep(' end', #tmps) .. ' end')
 end
 
 function Compiler:e_Slice(e)
@@ -1519,6 +1796,7 @@ function Compiler:e_String(e, min)
     if type(part) == 'string' then
       E:w(q .. part .. q)
     else
+      self:uses('tostring')
       E:w('tostring(')
       self:expr(part)
       E:w(')')
@@ -1552,6 +1830,37 @@ function Compiler:e_Func(e)
   self:func(e)
 end
 
+-- The names a pattern declares, added to the set `out`.
+local function pattern_names(pattern, out)
+  for _, entry in ipairs(pattern.entries) do
+    local t = entry.target
+    if t.k == 'Name' then
+      out[t.v] = true
+    elseif t.k == 'Pattern' then
+      pattern_names(t, out)
+    end
+  end
+  return out
+end
+
+-- Rejects a default that uses a later parameter, which isn't set yet when it runs.
+-- A function in the default runs later, when it is.
+function Compiler:check_defaults(params)
+  for i, p in ipairs(params) do
+    if p.default then
+      local later = {}
+      for j = i + 1, #params do
+        local q = params[j]
+        if q.name then later[q.name] = true end
+        if q.pattern then pattern_names(q.pattern, later) end
+      end
+      if references(p.default, later, true) then
+        self:error("this default uses a later parameter, which isn't set yet when it runs; parameters are handled in the order they're written", p.default)
+      end
+    end
+  end
+end
+
 -- Emits a function. Parameters are handled in the order they're written: defaults,
 -- then destructuring.
 function Compiler:func(e, no_return)
@@ -1580,6 +1889,7 @@ function Compiler:func(e, no_return)
     if p.name then self:bind(p.name, p.tok, 'parameter') end
   end
 
+  self:check_defaults(e.params)
   for _, p in ipairs(e.params) do
     local name = p.name or p.lua_name
     if p.default then
@@ -1607,11 +1917,14 @@ for name, method in pairs(Compiler) do
   if kind then expr_handlers[kind] = method end
 end
 
+-- Compiles the statements of a file to Lua. Returns the Lua, and the warnings, a
+-- list of { line, col, len, message } sorted by position.
 local function compile(stmts, source)
   local c = new(source)
   c.fn = { vararg = true }
   c.scope = Scope.new(nil)
-  c:block(stmts, IMPLICIT_RETURN)
+  c:block(stmts, FILE_RETURN)
+  c:check_unused(c.scope)
   local lua = c.E:result()
   if c.needs_invoke then
     lua = 'local function __hs_invoke(o, k, ...) return o[k](o, ...) end ' .. lua
@@ -1619,7 +1932,10 @@ local function compile(stmts, source)
   if c.needs_class_support then
     lua = CLASS_SUPPORT .. lua
   end
-  return lua
+  table.sort(c.warnings, function(a, b)
+    return a.line < b.line or (a.line == b.line and a.col < b.col)
+  end)
+  return lua, c.warnings
 end
 
 return {

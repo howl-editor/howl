@@ -101,6 +101,17 @@ describe 'functions', ->
         f(2)
       ]])
 
+    it 'reject defaults using later parameters, which are not set yet', ->
+      err = compile_error('f = (a = b, b = 1) -> a')
+      assert.match err, "this default uses a later parameter, which isn't set yet when it runs"
+      assert.match err, ':1:10:'
+      assert.match compile_error('f = (a = b + 1, {:b}) -> a'), 'this default uses a later parameter'
+      -- a function in a default runs later, when the parameter is set
+      assert.equals 2, run([[
+        f = (a = (-> b), b) -> a()
+        f(nil, 2)
+      ]])
+
     it 'support varargs', ->
       assert.same {3, 'c'}, {run([[
         f = (...) ->
