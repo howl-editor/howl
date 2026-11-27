@@ -166,21 +166,10 @@ local function lint(args)
   for i = 1, #paths do
     local path = paths[i]
     if path:match('%.howl$') then
-      -- the compiler's errors and warnings (unused locals) are the lint
-      local fh = assert(io.open(path, 'rb'))
-      local source = fh:read('*a')
-      fh:close()
-      local warnings = {}
-      local chunkname = '@' .. path
-      local lua, err = require('howlscript').to_lua(source, {chunkname = chunkname, warnings = warnings})
-      if not lua then
+      -- there's no Howlscript linter yet, so only check that it compiles
+      local f, err = loadfile(path)
+      if not f then
         io.stderr:write(err .. "\n\n")
-        errors = errors + 1
-      elseif #warnings > 0 then
-        local format = require('howlscript.errors').format
-        for j = 1, #warnings do
-          io.stderr:write(format(warnings[j], source, chunkname) .. "\n\n")
-        end
         errors = errors + 1
       end
     else

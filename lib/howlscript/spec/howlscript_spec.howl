@@ -30,35 +30,6 @@ describe 'howlscript', ->
       _, err = howlscript.to_lua('f!')
       assert.match err, '^<howlscript>:1:2:'
 
-    describe 'with opts.warnings', ->
-      warnings_for = (src) ->
-        warnings = {}
-        assert.not_nil howlscript.to_lua(src, :warnings)
-        warnings
-
-      it 'adds a warning for each local that is never read, in order', ->
-        assert.same {
-          {line: 1, col: 3, len: 1, message: "'a' is never used; remove it, or start its name with '_'"}
-          {line: 3, col: 3, len: 1, message: "'y' is never used; remove it, or start its name with '_'"}
-          {line: 4, col: 9, len: 1, message: "'z' is never used; remove it, or start its name with '_'"}
-        }, warnings_for('{:a, :b} = t\nf = (x) ->\n  y = b\n  local z\n  x\nf(1)')
-
-      it 'counts reads in nested functions, and not assignments', ->
-        assert.same {}, warnings_for('x = 1\nf = -> x\nf()')
-        assert.same {'x'}, [w.message:match("'(%w+)'") for w in *warnings_for('x = 1\nx = 2')]
-
-      it 'counts the uses of tostring and others by the generated code', ->
-        assert.same {}, warnings_for('{:tostring} = _G\nx = 1\nprint("#{x}")')
-        assert.same {}, warnings_for('{:setmetatable, :rawget, :rawset} = _G\nclass A extends B\n  x: 1\nA')
-
-      it 'leaves out parameters, loop variables, classes and names starting with _', ->
-        assert.same {}, warnings_for('f = (a) -> 1\nf()\nfor i = 1, 2 do print(1)\nclass A\n_x = 1')
-
-      it 'leaves the list alone when the source does not compile', ->
-        warnings = {}
-        assert.is_nil howlscript.to_lua('x = 1\nf!', :warnings)
-        assert.same {}, warnings
-
   describe 'loadstring(source, chunkname, env)', ->
     it 'returns a function running the source', ->
       f = howlscript.loadstring('return ... + 1')

@@ -8,7 +8,7 @@ ffi.cdef([[
 
 -- literals
 n, hex, big, f = 42, 0xff, 10ULL, 3.14e-2
-s1, s2 = 'single \'quoted\'', "double #{n + 1} interpolated, \#{not} \x41\u{48}"
+s1, s2 = 'single \'quoted\'', "double #{n + 1} interpolated"
 
 long = [[
   a long string, kept as is: 'quotes', "#{n}" and \n
@@ -45,11 +45,6 @@ method = (name, {:width, :height}) =>
 
 print('a', 'b')
 obj:method(1, 2)
-title = obj?.window?.title
-obj?:close()
-lowered = (s1
-  :upper()
-  :lower())
 r'\\s+':match(s1)
 pattern = P'x' + S'abc'
 foo(1, opt: 2, :name)
@@ -122,4 +117,3 @@ class Inventory extends Container
 function end goto = 1
 obj\method!
 a; b
-f()--comment

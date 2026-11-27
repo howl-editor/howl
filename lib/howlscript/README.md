@@ -46,9 +46,6 @@ including how it differs from MoonScript.
 local howlscript = require('howlscript')
 -- on failure: nil, the formatted message, and { line, col, len, message }
 local lua, err, details = howlscript.to_lua(source, { chunkname = '@file.howl' })
--- with a warnings list, the warnings are added to it, as tables like the error's
-local warnings = {}
-local lua = howlscript.to_lua(source, { warnings = warnings })
 local f, err = howlscript.loadstring(source, '=name', env)
 local f, err = howlscript.loadfile('path/file.howl', env)
 howlscript.dofile('path/file.howl', ...)
@@ -67,14 +64,9 @@ line and a caret. The column counts characters. `to_lua` also returns the error 
 table, where `col` is a byte column and `len`, when known, the length in bytes of
 the token the error is about.
 
-**Warnings** are about code that compiles but is likely a mistake. For now that's a
-local that's never read, other than a parameter, a loop variable, a class or a name
-starting with `_`. Loading code ignores them; `--lint` reports them, failing like an
-error.
-
 **In the editor,** the `howlscript` bundle (`bundles/howlscript`) gives `.howl` files
-a mode with highlighting and indentation. Its inspector marks compile errors and
-warnings as you type. `howlscript-print` shows the Lua for the buffer or selection, and
+a mode with highlighting and indentation. Its inspector marks compile errors as you
+type. `howlscript-print` shows the Lua for the buffer or selection, and
 `howlscript-eval` runs the current line or selection.
 
 **Generated names** start with `__hs`, a prefix reserved for the compiler.
@@ -96,7 +88,8 @@ When a module exists in more than one form, `.bc` wins, then `.howl`. `require` 
 tries `.moon` and `.lua`, while `bundle_load` and the user init try `.lua` before
 `.moon`.
 
-`--lint` compiles a `.howl` file, and reports its compile error or warnings.
+There's no Howlscript linter yet, so `--lint` only checks that a `.howl` file
+compiles.
 
 ## Converting MoonScript
 

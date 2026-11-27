@@ -43,30 +43,6 @@ describe 'calls', ->
       make()('a').value:upper()
     ]])
 
-  it 'chain over lines inside grouping parentheses', ->
-    assert.same {'ABC', 20}, {run([[
-      t = {a: {b: {10, 20}}}
-      s = ('abc'
-        :lower()
-        :upper())
-      v = (t
-        .a
-        .b
-        [2])
-      s, v
-    ]])}
-    -- elsewhere, a line starting with . or : belongs to a with block
-    assert.match compile_error("s = f('abc'\n  :upper())"), "calls a method on the target of a with block"
-
-  it 'reject a line starting with a minus in arguments after one without a comma', ->
-    assert.match compile_error('f(a\n  -b)'), "a line starting with '%-' is unclear here"
-    assert.same {5, -3}, {run([[
-      f = (...) -> ...
-      a, b = 5, 3
-      f(a,
-        -b)
-    ]])}
-
   it 'can spread their arguments over lines', ->
     assert.same {1, 2, 3}, {run([[
       f = (...) -> ...

@@ -36,8 +36,8 @@ describe 'howlscript.lexer', ->
   it 'lexes operators, longest first', ->
     assert.same {
       {'op', '...'}, {'op', '..='}, {'op', '..'}, {'op', '=='}, {'op', '!='}, {'op', '->'},
-      {'op', '=>'}, {'op', '@@'}, {'op', '@'}, {'op', '+='}, {'op', '++'}, {'op', '?'}
-    }, lex('... ..= .. == != -> => @@ @ += ++ ?')
+      {'op', '=>'}, {'op', '@@'}, {'op', '@'}, {'op', '+='}, {'op', '++'}
+    }, lex('... ..= .. == != -> => @@ @ += ++')
 
   it 'lexes `or=` and `and=` as update operators', ->
     assert.same {{'name', 'x'}, {'op', 'or='}, {'number', '1'}}, lex('x or= 1')
@@ -49,16 +49,11 @@ describe 'howlscript.lexer', ->
       assert.same {{'name', 'x'}, {'op', '--'}}, lex('x--')
       assert.same {{'name', 't'}, {'op', '['}, {'number', '1'}, {'op', ']'}, {'op', '--'}}, lex('t[1]--')
 
-    it 'starts a comment after whitespace or at the start', ->
+    it 'starts a comment otherwise', ->
       assert.same {{'name', 'x'}}, lex('x -- a comment')
       assert.same {{'name', 'x'}}, lex('x\n-- a comment')
-      assert.same {{'name', 'x'}, {'op', '--'}}, lex('x-- -- a comment')
+      assert.same {{'keyword', 'nil'}}, lex('nil--')
       assert.same {}, lex('-- only a comment')
-
-    it 'is an error touching other code, as a comment there needs a space', ->
-      for src in *{'nil--', '(x)--', 'f()--', 'x = 10--', "x = 'a'--", 'x--note', 't[1]--x'}
-        assert.match lex_error(src).message, 'a comment after code needs a space before it'
-      assert.equals 4, lex_error('(x)--').col
 
     it 'has no block comments: --[[ starts a line comment', ->
       assert.same {{'name', 'x'}, {'name', 'y'}}, lex('x --[[ not a block\ny')
@@ -108,40 +103,8 @@ describe 'howlscript.lexer', ->
       assert.match err.message, 'unterminated string interpolation'
       assert.equals 4, err.col
 
-    it 'suggests a space for an unterminated long string that may be a nested comprehension', ->
-      assert.match lex_error('t = [[y for y in *x] for x in *xs]').message,
-        'a list comprehension starting with another needs a space between the brackets'
-      assert.not_match lex_error('x = [[abc').message, 'comprehension'
-
     it 'reports empty interpolations', ->
       assert.match tostring(lex_error('"#{}"')), 'empty string interpolation'
-
-    describe 'escapes', ->
-      it "passes Lua's escapes on as they are", ->
-        t = token([['\a\b\f\n\r\t\v\\\"\'\65\0\255\x4f\u{48}\u{10FFFF}']])
-        assert.same {[[\a\b\f\n\r\t\v\\\"\'\65\0\255\x4f\u{48}\u{10FFFF}]]}, t.parts
-
-      it "turns \\# into a '#' in double quoted strings, which keeps it from interpolating", ->
-        t = token([["a\#{b}"]])
-        assert.same {'a#{b}'}, t.parts
-
-      it 'passes \\z on with the whitespace after it, counting its lines', ->
-        toks = lexer.lex('x = "a\\z\n   b" y')
-        assert.same {'a\\z\n   b'}, toks[3].parts
-        assert.equals 2, toks[4].line
-
-      it 'rejects invalid escapes, with their position', ->
-        err = lex_error([[x = 'a\[']])
-        assert.match err.message, "invalid escape '\\%['"
-        assert.equals 7, err.col
-        assert.match lex_error([['\ä']]).message, "invalid escape '\\ä'"
-        assert.match lex_error([['\#']]).message, "'#' needs no escape in a single%-quoted string"
-
-      it 'rejects malformed numeric escapes', ->
-        assert.match lex_error([['\256']]).message, 'too large'
-        assert.match lex_error([['\x4']]).message, "'\\x' takes two hexadecimal digits"
-        assert.match lex_error([['\u48']]).message, "'\\u' takes a hexadecimal code point in braces"
-        assert.match lex_error([['\u{110000}']]).message, 'beyond the largest code point'
 
     it 'handles multibyte text', ->
       t = token([['åäö #{x}']])

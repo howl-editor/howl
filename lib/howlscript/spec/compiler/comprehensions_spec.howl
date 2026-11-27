@@ -54,11 +54,6 @@ describe 'comprehensions', ->
     it 'need a for clause', ->
       assert.match compile_error('x = [1, 2]'), "expected 'for'"
 
-    it 'nest, with a space between the brackets of a comprehension starting with one', ->
-      assert.same {{1}, {2, 3}}, run([[
-        [ [y for y in *x] for x in *{{1}, {2, 3}}]
-      ]])
-
   describe 'table comprehensions', ->
     it 'build tables from keys and values', ->
       assert.same {a: 'A', b: 'B'}, run([[
@@ -78,12 +73,6 @@ describe 'comprehensions', ->
       assert.same {hello: 'world', foo: 'bar'}, run([[
         {unpack(t) for t in *{{'hello', 'world'}, {'foo', 'bar'}}}
       ]])
-
-    it 'reject a single expression that is not a call, which gives no value', ->
-      err = compile_error("t = {x for x in *{'a'}}")
-      assert.match err, 'a table comprehension with a single expression needs a call returning both the key and the value; give both, as in {x, true for x in %*t}'
-      assert.match err, ':1:6:'
-      assert.same {a: 1}, run('{select(i, ...) for i = 1, 1}', {}, 'a', 1)
 
   it 'reject comprehension variables shadowing locals', ->
     assert.match compile_error('x = 1\ny = [x for x in *t]'), "loop variable 'x' shadows"

@@ -678,22 +678,6 @@ describe 'classes', ->
   it 'reject super outside of methods', ->
     assert.match compile_error('super(1)'), "'super' can only be used in a class method"
     assert.match compile_error('class A extends B\n  @x(super(1))'), "'super' can only be used in a class method"
-    -- a function assigned in the class body isn't a class item
-    assert.match compile_error('class A extends B\n  @m = => super()'), "define the method as a class item, as in 'name: =>' or '@name: =>'"
-
-  it 'reject a member or class variable defined twice', ->
-    err = compile_error('class A\n  x: 1\n  y: 2\n  x: 3')
-    assert.match err, "'x' is already defined on line 2 of this class"
-    assert.match err, ':4:3:'
-    assert.match compile_error('class A\n  x = 1\n  :x\n  x: 2'), "'x' is already defined on line 3"
-    assert.match compile_error('class A\n  @x: 1\n  @x: 2'), "'@x' is already defined on line 2"
-    -- a member and a class variable of the same name are different things
-    assert.same {1, 2}, {run([[
-      class A
-        x: 1
-        @x: 2
-      A().x, A.x
-    ]])}
 
   it 'reject super without a parent class', ->
     assert.match compile_error('class A\n  m: => super()'), "'super' needs a parent class"

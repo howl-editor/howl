@@ -37,15 +37,6 @@ describe 'howlscript inspector', ->
     assert.same {2, 6, 12}, {res[1].line, res[1].byte_start_col, res[1].byte_end_col}
     assert.match res[1].message, "parameter 'buffer' shadows the local declared on line 1"
 
-  it 'reports the warnings of a buffer that compiles, such as unused locals', ->
-    assert.same {{
-      line: 2
-      byte_start_col: 1
-      byte_end_col: 7
-      type: 'warning'
-      message: "'unused' is never used; remove it, or start its name with '_'"
-    }}, inspector(buffer_with('x = 1\nunused = x'))
-
   it 'marks a single character when the length of the problem is unknown', ->
     res = inspector(buffer_with('x = "abc'))
     assert.same {5, 6}, {res[1].byte_start_col, res[1].byte_end_col}

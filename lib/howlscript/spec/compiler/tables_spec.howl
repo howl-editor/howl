@@ -34,20 +34,6 @@ describe 'tables', ->
       }
     ]])
 
-  it 'reject a line starting with a minus after one without a comma, as unclear', ->
-    err = compile_error('t = {\n  a\n  -b\n}')
-    assert.match err, "a line starting with '%-' is unclear here: end the line before with ',' for a new entry, or with the operator to continue it"
-    assert.match err, ':3:3:'
-    assert.same {5, -3, 2}, run([[
-      a, b = 5, 3
-      {
-        a,
-        -b
-        a -
-          b
-      }
-    ]])
-
   it 'allow keywords as keys', ->
     assert.same {do: 1, end: 2, return: 3, if: 4, unless: 5}, run([[
       {do: 1, end: 2, return: 3, if: 4, unless: 5}

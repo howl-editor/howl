@@ -11,10 +11,7 @@
 --   String{q, parts}: parts are text (ready for Lua, inside quote q) or expressions
 --   WithField{name} (.x in a with block), WithCall{name, args} (:x() in a with block)
 --   Field{obj, name}, Index{obj, key}, Slice{obj, start, stop, step}
---   Call{fn, args, table_call}, MethodCall{obj, name, args, table_call}: `table_call`
---     marks a table argument without parentheses, as in `f {a}`
---   Safe{guards, e}: a chain with '?', as in `a?.b?:c()`. `e` is the whole chain
---     and `guards` the receivers before each '?' (`a`, `a.b`), which it's built on
+--   Call{fn, args}, MethodCall{obj, name, args}
 --   Unop{op, e}, Binop{op, l, r}, Paren{e}
 --   Table{entries, implicit}: entries are {k = 'pos', v}, {k = 'named', key, v} or
 --     {k = 'expr', key, v}, where `key` is a string or, for 'expr', an expression
@@ -32,8 +29,7 @@
 --   Switch{subject, clauses = {{values, body, line}}, else_body}
 --   With{target, body}, Do{body}, While{cond, body}
 --   For{var, var_tok, start, stop, step, body}
---   ForIn{vars, exprs, body} or {vars, star, body} for `in *t`; For and ForIn have
---     `modifier` set when they're a statement modifier, as in `f(x) for x in *t`
+--   ForIn{vars, exprs, body} or {vars, star, body} for `in *t`
 --   Class{name, parent, body}: the body holds statements and the items
 --     {k = 'prop', key, value}, {k = 'classvar', key, value},
 --     {k = 'accessor', kind, name, name_tok, value}, where kind is 'get' or 'set',
@@ -81,9 +77,6 @@ local update_ops = {
   ['..='] = '..', ['or='] = 'or', ['and='] = 'and',
 }
 
--- expressions that can give several values
-local multi_value = { Call = true, MethodCall = true, WithCall = true, Vararg = true }
-
 local assignable = {
   Name = true, Field = true, Index = true, SelfField = true, ClassField = true,
   WithField = true,
@@ -103,13 +96,6 @@ local function node(k, at, fields)
   n.line = at.line
   n.col = at.col
   return n
-end
-
--- A chain with '?' guards, as in `a?.b.c`: the guards are the receivers before
--- each '?', which `e`, the whole chain, is built on.
-local function safe(e, guards)
-  if not guards then return e end
-  return node('Safe', guards[1], { guards = guards, e = e })
 end
 
 local function describe(t)
@@ -444,7 +430,6 @@ function Parser:decorators(stmt)
     end
     head.body = { body }
     head.line = stmt.line
-    head.modifier = true
     return head
   end
 
@@ -456,9 +441,6 @@ function Parser:target(e)
   if assignable[e.k] then return e end
   if e.k == 'Call' or e.k == 'MethodCall' or e.k == 'WithCall' then
     raise("can't assign to the result of a call", e.line, e.col)
-  end
-  if e.k == 'Safe' then
-    raise("can't assign through '?'; check the value with an if instead", e.line, e.col)
   end
   raise("can't assign to this expression", e.line, e.col)
 end
@@ -629,13 +611,7 @@ function Parser:for_head()
       end
       head = node('ForIn', t, { vars = vars, star = self:expr() })
     else
-      local exprs = self:expr_list()
-      local first = exprs[1]
-      if #exprs == 1 and (first.k == 'Table' or first.k == 'Comprehension') then
-        raise("a table can't be looped over directly; go over its values with '*', as in 'for x in *t', or over its keys and values with pairs(t)",
-          first.line, first.col)
-      end
-      head = node('ForIn', t, { vars = vars, exprs = exprs })
+      head = node('ForIn', t, { vars = vars, exprs = self:expr_list() })
     end
   end
 
@@ -851,30 +827,6 @@ function Parser:expr_list()
   return list
 end
 
-local comparisons = {
-  ['<'] = true, ['>'] = true, ['<='] = true, ['>='] = true, ['=='] = true,
-  ['!='] = true, ['~='] = true,
-}
-
--- Rejects binary operations that don't do what they look like, given their left
--- side and operator token.
-local function check_binop(left, op)
-  local v = op.v
-  if comparisons[v] and left.k == 'Unop' and left.op == 'not' then
-    local fix = v == '==' and "write '!=', or " or (v == '!=' or v == '~=') and "write '==', or " or ''
-    raise(string.format(
-      "'not' binds tighter than '%s', so this compares the negated left side; %sput the comparison in parentheses, as in not (a %s b)",
-      v, fix, v), left.line, left.col, 3)
-  end
-  if v == 'or' and left.k == 'Binop' and left.op == 'and' and (left.r.k == 'Nil' or left.r.k == 'False') then
-    local lit = left.r.k == 'Nil' and 'nil' or 'false'
-    raise(string.format(
-      "'c and %s or d' always gives d, since %s; use an if statement", lit,
-      lit == 'nil' and 'nil counts as false' or "'or' passes false over"),
-      left.r.line, left.r.col, #lit)
-  end
-end
-
 local function binop_priority(t)
   if t.t == 'op' then return binops[t.v] end
   if t.t == 'keyword' and (t.v == 'and' or t.v == 'or') then return binops[t.v] end
@@ -899,7 +851,6 @@ function Parser:expr(limit)
     self:advance()
     self:continuation()
     local right = self:expr(priority[2])
-    check_binop(left, op)
     left = node('Binop', left, { op = op.v, l = left, r = right })
   end
 
@@ -996,7 +947,7 @@ function Parser:method_args(name, colon, at_start)
     self:advance()
     return { self:string(t) }
   elseif self:table_arg(at_start) then
-    return { self:table() }, false, true
+    return { self:table() }
   elseif self:bare_call(at_start) then
     return self:bare_args(), true
   end
@@ -1019,28 +970,16 @@ end
 -- table makes a call. When the expression starts a statement (`at_start`), arguments
 -- without parentheses can end it.
 function Parser:postfix(e, name_end, at_start)
-  local guards -- the receivers guarded by a '?', in order
   while true do
     local t = self.t
     if (name_end or e.k == 'Super') and self:table_arg(at_start) then
-      e = node('Call', e, { fn = e, args = { self:table() }, table_call = true })
+      e = node('Call', e, { fn = e, args = { self:table() } })
       name_end = false
-    elseif t.sb and not (t.first and self:chain_continues()) then
+    elseif t.sb then
       if (name_end or e.k == 'Super') and self:bare_call(at_start) then
-        return safe(node('Call', e, { fn = e, args = self:bare_args() }), guards)
+        return node('Call', e, { fn = e, args = self:bare_args() })
       end
       break
-    elseif is_op(t, '?') then
-      local n = self:peek(1)
-      if n.sb or not (is_op(n, '.') or is_op(n, '[') or is_op(n, ':')) then
-        self:error("'?' guards a field, an index or a method call, as in a?.b, a?[k] or a?:m()", t)
-      end
-      if e.k == 'Super' then
-        self:error("'super' is never nil, so it needs no '?'", t)
-      end
-      self:advance()
-      guards = guards or {}
-      guards[#guards + 1] = e
     elseif is_op(t, '.') then
       self:advance()
       local n = self.t
@@ -1061,9 +1000,9 @@ function Parser:postfix(e, name_end, at_start)
       if t.sa or not is_name_like(n) or n.sb then break end
       self:advance()
       self:advance()
-      local args, bare, table_call = self:method_args(n.v, t, at_start)
-      e = node('MethodCall', e, { obj = e, name = n.v, args = args, table_call = table_call })
-      if bare then return safe(e, guards) end
+      local args, bare = self:method_args(n.v, t, at_start)
+      e = node('MethodCall', e, { obj = e, name = n.v, args = args })
+      if bare then return e end
       name_end = false
     elseif t.t == 'string' and name_end and t.q ~= '[' then
       self:advance()
@@ -1073,22 +1012,7 @@ function Parser:postfix(e, name_end, at_start)
       break
     end
   end
-  if guards and self.i > 1 and is_op(self.toks[self.i - 1], '?') then
-    self:error("'?' guards a field, an index or a method call, as in a?.b, a?[k] or a?:m()", self.toks[self.i - 1])
-  end
-  return safe(e, guards)
-end
-
--- Whether the current token, at the start of a line in grouping parentheses,
--- continues the chain before it: a '.field', ':method' or '[index]'.
-function Parser:chain_continues()
-  if self:kind() ~= 'group' then return false end
-  local t, n = self.t, self:peek(1)
-  if is_op(t, '[') then return true end
-  if is_op(t, '.') or (is_op(t, ':') and not t.sa) then
-    return is_name_like(n) and not n.sb
-  end
-  return false
+  return e
 end
 
 function Parser:index(obj)
@@ -1213,10 +1137,6 @@ function Parser:separator(closer)
     return true
   end
   if is_op(t, closer) then return false end
-  if t.first and is_op(t, '-') then
-    -- in grouping parentheses the line would continue the one before
-    self:error("a line starting with '-' is unclear here: end the line before with ',' for a new entry, or with the operator to continue it", t)
-  end
   if t.first and t.t ~= 'eof' then return true end
   if t.t == 'eof' then return true end -- reported as unclosed by the caller
   self:unexpected(t)
@@ -1352,11 +1272,6 @@ function Parser:table()
       local n = #entries
       if n > 2 or entries[1].k ~= 'pos' or (n == 2 and entries[2].k ~= 'pos') then
         self:error('a table comprehension takes a key and a value, as in {k, v for k, v in pairs(t)}')
-      end
-      local single = n == 1 and entries[1].v
-      if single and not (multi_value[single.k] or (single.k == 'Safe' and multi_value[single.e.k])) then
-        raise('a table comprehension with a single expression needs a call returning both the key and the value; give both, as in {x, true for x in *t}',
-          single.line, single.col)
       end
       local clauses = self:comprehension_clauses()
       self:expect_closer('}', open)

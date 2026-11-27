@@ -51,11 +51,10 @@ local ops1 = {
   ['-'] = true, ['*'] = true, ['/'] = true, ['%'] = true, ['^'] = true,
   ['#'] = true, ['('] = true, [')'] = true, ['['] = true, [']'] = true,
   ['{'] = true, ['}'] = true, [','] = true, [':'] = true, ['@'] = true,
-  ['?'] = true,
 }
 
 local B_NL, B_CR, B_SPACE, B_TAB = byte('\n'), byte('\r'), byte(' '), byte('\t')
-local B_FF, B_VT, B_BACKSLASH, B_HASH = byte('\f'), byte('\v'), byte('\\'), byte('#')
+local B_FF, B_BACKSLASH = byte('\f'), byte('\\')
 
 local function is_space(b)
   return b == B_SPACE or b == B_TAB or b == B_CR or b == B_FF
@@ -117,42 +116,6 @@ end
 
 local finish
 
-local simple_escapes = {}
-for c in gmatch('abfnrtvz\\"\'\n\r', '.') do simple_escapes[byte(c)] = true end
-
--- The length of the valid escape sequence starting with the backslash at `pos`,
--- which is checked here as Lua would only reject it when the code is loaded.
-function Lexer:escape_length(pos)
-  local src = self.src
-  local nb = byte(src, pos + 1)
-  if simple_escapes[nb] then return 2 end
-  local digits = match(src, '^%d%d?%d?', pos + 1)
-  if digits then
-    if tonumber(digits) > 255 then
-      self:error(string.format("decimal escape '\\%s' is too large; the largest is \\255", digits), pos)
-    end
-    return 1 + #digits
-  end
-  if nb == byte('x') then
-    if not match(src, '^%x%x', pos + 2) then
-      self:error("'\\x' takes two hexadecimal digits, as in '\\x41'", pos)
-    end
-    return 4
-  end
-  if nb == byte('u') then
-    local hex = match(src, '^{(%x+)}', pos + 2)
-    if not hex then
-      self:error("'\\u' takes a hexadecimal code point in braces, as in '\\u{48}'", pos)
-    end
-    if #hex > 8 or tonumber(hex, 16) > 0x10FFFF then
-      self:error("'\\u{" .. hex .. "}' is beyond the largest code point, \\u{10FFFF}", pos)
-    end
-    return 4 + #hex
-  end
-  local char = match(src, '^[%z\1-\127\194-\244][\128-\191]*', pos + 1)
-  self:error(string.format("invalid escape '\\%s'", char), pos)
-end
-
 -- Scans a quoted string starting at the quote. Returns its parts.
 function Lexer:quoted_string(q)
   local src = self.src
@@ -183,44 +146,16 @@ function Lexer:quoted_string(q)
       if not nb then
         self:error('unterminated string', spos, sline, sline_start)
       end
-      if nb == B_HASH then
-        -- `\#` keeps a '#' from starting an interpolation; Lua has no such escape
-        if q ~= '"' then
-          self:error("invalid escape '\\#'; '#' needs no escape in a single-quoted string", pos)
-        end
-        buf[#buf + 1] = '#'
-        pos = pos + 2
-      else
-        local len = self:escape_length(pos)
-        buf[#buf + 1] = sub(src, pos, pos + len - 1)
-        pos = pos + len
-        if nb == B_NL then
-          self.pos = pos
-          self:newline()
-        elseif nb == B_CR and byte(src, pos) == B_NL then
-          buf[#buf + 1] = '\n'
-          pos = pos + 1
-          self.pos = pos
-          self:newline()
-        elseif nb == byte('z') then
-          -- `\z` skips the whitespace after it, line breaks included. Lua does the
-          -- skipping, so the whitespace is passed on as it is, keeping the lines
-          -- aligned.
-          while true do
-            local wb = byte(src, pos)
-            if wb == B_NL then
-              buf[#buf + 1] = '\n'
-              pos = pos + 1
-              self.pos = pos
-              self:newline()
-            elseif wb and (is_space(wb) or wb == B_VT) then
-              buf[#buf + 1] = sub(src, pos, pos)
-              pos = pos + 1
-            else
-              break
-            end
-          end
-        end
+      buf[#buf + 1] = sub(src, pos, pos + 1)
+      pos = pos + 2
+      if nb == B_NL then
+        self.pos = pos
+        self:newline()
+      elseif nb == B_CR and byte(src, pos) == B_NL then
+        buf[#buf + 1] = '\n'
+        pos = pos + 1
+        self.pos = pos
+        self:newline()
       end
     elseif b == B_NL or b == B_CR then
       -- a raw line break; Lua needs it escaped, which keeps the lines aligned too
@@ -264,9 +199,6 @@ function Lexer:long_string()
   local spos, sline, sline_start = self.pos, self.line, self.line_start
   local _, stop = find(src, ']]', spos, true)
   if not stop then
-    if match(src, '^%[%[[^\n]-%sfor%s', spos) then
-      self:error('unterminated long string; a list comprehension starting with another needs a space between the brackets, as in [ [y for y in *x] for x in *t]', spos)
-    end
     self:error('unterminated long string', spos)
   end
   local text = sub(src, spos, stop)
@@ -339,14 +271,8 @@ function Lexer:run(in_interpolation)
       self.sb = true
     elseif b == byte('-') and byte(src, pos + 1) == byte('-') then
       local prev = self.tokens[#self.tokens]
-      if prev and not self.sb then
-        -- '--' touching a name or ']' is the decrement operator, which ends a
-        -- statement. Anything else touching code is a comment missing its space.
-        local after = byte(src, pos + 2)
-        if not (prev.t == 'name' or (prev.t == 'op' and prev.v == ']'))
-          or (after and not is_space(after) and after ~= B_NL) then
-          self:error("a comment after code needs a space before it, as in 'x -- note'", pos)
-        end
+      if prev and not self.sb and (prev.t == 'name' or (prev.t == 'op' and prev.v == ']')) then
+        -- '--' touching a name or ']' is the decrement operator
         self.pos = pos + 2
         self:add('op', '--', pos, self.line, self.line_start)
       else

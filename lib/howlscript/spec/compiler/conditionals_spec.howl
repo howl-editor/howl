@@ -95,29 +95,7 @@ describe 'conditionals', ->
         f(true), select('#', f(false)), select('#', g(false))
       ]])}
 
-    it 'so calls ending its branches at the end of a function are just called', ->
-      assert.same {0, 0, 0, {'a', 'b', 'c', 'd', 'e'}}, {run([[
-        called = {}
-        call = (v) ->
-          called[#called + 1] = v
-          v
-        f = (x) ->
-          if x
-            call('a')
-          else
-            call('b')
-        g = (x) ->
-          if x
-            with {}
-              .y = call('c')
-        h = (x) ->
-          unless not x
-            call('d') if x
-            call('e')
-        select('#', f(true)), select('#', f(false)), select('#', g(true)) + select('#', h(true)), called
-      ]])}
-
-    it 'so a value ending a branch at the end of a function is an error, suggesting return', ->
+    it 'so a value or call ending a branch at the end of a function is an error, suggesting return', ->
       err = compile_error([[
         f = (x) ->
           if x
@@ -125,22 +103,13 @@ describe 'conditionals', ->
           else
             'b'
       ]])
-      assert.match err, "the 'if' ending this function gives no value, so this does nothing; write 'return' before it to return it"
+      assert.match err, "the 'if' ending this function gives no value, so write 'return' before this to return it"
       assert.match err, '^spec:3:5:'
+      assert.match compile_error('f = (x) ->\n  if x\n    print(x)'), "the 'if' ending this function gives no value"
       assert.match compile_error('f = (x) -> unless x then 1'), "the 'unless' ending this function"
-      assert.match compile_error('f = (x) -> if x then f(), 2'), "the 'if' ending this function"
-      assert.match compile_error('f = (x) -> if x then [y for y in *x]'), "the 'if' ending this function"
-      assert.match compile_error('f = (x) -> if x then x?.y'), "the 'if' ending this function"
-
-    it 'so a file ending in one returns nothing, with calls ending its branches', ->
-      assert.equals 0, select('#', run([[
-        x = 1
-        if x
-          tostring(x)
-        else
-          tostring(2)
-      ]]))
-      assert.match compile_error("if x\n  'a'"), 'this expression does nothing'
+      assert.match compile_error('f = (x) -> if x then 1, 2'), "the 'if' ending this function"
+      assert.match compile_error('f = (x) ->\n  if x\n    with x\n      .y = 1'), "the 'if' ending this function"
+      assert.match compile_error('f = (x) ->\n  if x\n    print(x) if x'), "the 'if' ending this function"
 
   describe 'as statement modifiers', ->
     it 'run a statement if or unless a condition holds', ->

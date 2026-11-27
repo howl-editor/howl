@@ -67,7 +67,7 @@ describe 'switch', ->
 
   it 'has no value', ->
     assert.match compile_error('x = switch y\n  when 1 then 2'), "'switch' is a statement and gives no value"
-    assert.match compile_error('f = (y) ->\n  switch y\n    when 1 then 2'), "the 'switch' ending this function gives no value, so this does nothing; write 'return' before it"
+    assert.match compile_error('f = (y) ->\n  switch y\n    when 1 then 2'), "the 'switch' ending this function gives no value, so write 'return' before this"
 
   it 'needs when clauses', ->
     assert.match compile_error('switch x\nprint(1)'), "expected 'when' clauses"
