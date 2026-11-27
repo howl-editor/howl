@@ -96,7 +96,7 @@ howl.util.lpeg_lexer ->
     multi_re_chunk: c('regex', scan_until(any('///', '#'))) * any {
       V'multi_re_del',
       V'multi_re_interpolation' * V'multi_re_chunk',
-      #P'#' * sub_lex('coffeescript', eol) * V'multi_re_chunk'
+      #P'#' * sub_lex('coffeescript', eol) * V'multi_re_chunk',
       -1 -- EOT
     }
     regex_modifiers: c('special', lower^0)

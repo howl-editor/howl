@@ -1,8 +1,6 @@
 -- Copyright 2014-2026 The Howl Developers
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
-print = print
-
 (base) ->
   howl.util.lpeg_lexer ->
     expansion_start = P'<%' * S'=-'^-1

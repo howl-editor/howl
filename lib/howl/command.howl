@@ -218,7 +218,7 @@ class CommandConsole
     cmd = resolve_command(cmd_name)
     if cmd
       if not space.is_empty and not cmd.input
-        msg = "Command '#{cmd_name}' accepts no input - press <enter> to run.", 0
+        msg = "Command '#{cmd_name}' accepts no input - press <enter> to run."
         return {text: cmd_name, error: msg}
       return {result: {:cmd_name, :rest, :cmd}}
     else

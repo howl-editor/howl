@@ -2,7 +2,7 @@
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 {:bindings} = howl
-{:pairs, :callable, :tostring, :pcall, :error} = _G
+{:pairs, :callable, :pcall, :error} = _G
 
 _G = _G
 state = {}

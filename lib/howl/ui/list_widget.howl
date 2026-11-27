@@ -3,7 +3,6 @@
 
 {:TextWidget} = howl.ui
 {:floor} = math
-{:tostring} = _G
 
 class ListWidget
   new: (list, opts = {}) =>

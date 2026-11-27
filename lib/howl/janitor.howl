@@ -94,7 +94,7 @@ print_usages = ->
     print()
 
   print("------------------------------------------")
-  _keys = {k for k in pairs(howl.io.Process.running)}
+  _keys = [k for k in pairs(howl.io.Process.running)]
   print("#{#_keys} processes running")
   print("#{dispatch.nr_active()} active coroutines")
   eds = howl.ui.Editor.editors()

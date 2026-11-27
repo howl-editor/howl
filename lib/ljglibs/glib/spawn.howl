@@ -50,9 +50,11 @@ spawn = {
     pid = tonumber(pid[0])
 
     caller_will_reap = bit.band(flags['DO_NOT_REAP_CHILD'], spawn_flags) != 0
-    destructor = caller_will_reap and nil or ffi_gc(ffi_new('struct {}'), ->
-      C.g_spawn_close_pid(pid)
-    )
+    local destructor
+    unless caller_will_reap
+      destructor = ffi_gc(ffi_new('struct {}'), ->
+        C.g_spawn_close_pid(pid)
+      )
 
     {
       :pid

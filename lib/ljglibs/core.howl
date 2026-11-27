@@ -132,7 +132,7 @@ construct = (spec, auto_properties, constructor, ...) ->
 
     mt = {__index: base and base.def}
     if constructor
-      auto_properties = not meta_t.__plain_constructor == true
+      auto_properties = not meta_t.__plain_constructor
       mt.__call = (t, ...) -> construct(t, auto_properties, constructor, ...)
 
     spec = setmetatable(spec, mt)

@@ -164,7 +164,7 @@ reflow_check = (args) ->
   return if args.buffer.read_only
   editor = howl.app.editor
   return unless editor
-  return if args.part_of_revision or not editor.buffer == args.buffer
+  return if args.part_of_revision or editor.buffer != args.buffer
 
   at_pos = args.buffer:char_offset(args.at_pos)
   config = args.buffer:config_at(at_pos)

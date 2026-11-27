@@ -399,7 +399,7 @@ command.register {
   handler: ->
     buffer = app.editor.buffer
     criticize(buffer)
-    editor or= app:editor_for_buffer(buffer)
+    editor = app:editor_for_buffer(buffer)
     if editor
       return update_inspections_display(editor)
 }

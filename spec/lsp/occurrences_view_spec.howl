@@ -4,7 +4,7 @@
 occurrences_view = require('howl.lsp.occurrences_view')
 document_highlight = require('howl.lsp.document_highlight')
 {:app, :breadcrumbs, :Buffer} = howl
-{:Editor, :highlight} = howl.ui
+{:Editor} = howl.ui
 
 key = (name, control = false) -> {
   key_name: name, alt: false, :control, meta: false, shift: false, super: false

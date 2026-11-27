@@ -7,7 +7,7 @@ core = require('ljglibs.core')
 require('ljglibs.cdefs.gtk')
 require('ljglibs.gobject.object')
 
-C, ffi_new, ffi_gc, ffi_cast = ffi.C, ffi.string, ffi.new, ffi.gc, ffi.cast
+C, ffi_new, ffi_gc, ffi_cast = ffi.C, ffi.new, ffi.gc, ffi.cast
 
 jit.off(true, true)
 
