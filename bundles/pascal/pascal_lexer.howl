@@ -10,7 +10,10 @@ howl.util.lpeg_lexer ->
   identifier = c('identifier', id)
 
   pascal_word = (words) ->
-    new_words = [sequence([P(ch:upper()) + ch:lower() for ch in w:gmatch('.')]) for w in *words]
+    word_letters = (w) ->
+      [P(ch:upper()) + ch:lower() for ch in w:gmatch('.')]
+
+    new_words = [sequence(word_letters(w)) for w in *words]
 
     word(new_words)
 

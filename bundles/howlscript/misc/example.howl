@@ -31,14 +31,15 @@ x ..= ''
 x or= 3
 
 x++
-t[1]--
+x--
 y = x -- a comment, not a decrement
 
 -- functions and calls
 add = (a, b = 2, ...) -> a + b
 greet = -> print('hi')
 
-method = (name, {:width, :height}) =>
+method = (name, size) =>
+  {:width, :height} = size
   @name = name
   @@count += 1
   @width = width

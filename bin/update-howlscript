@@ -1,0 +1,80 @@
+#! /bin/sh
+#
+# Copyright 2026 The Howl Developers
+# License: MIT (see LICENSE.md at the top-level directory of the distribution)
+#
+# Updates the vendored copy of Howlscript in lib/ext/howlscript.
+#
+# Howlscript is a project of its own (https://github.com/nilnor/howlscript) and Howl
+# carries one version of it: the release archive of the version pinned below, unpacked
+# so that require('howlscript') finds it through lib/ext on package.path, alongside the
+# other vendored libraries. Its specs, command and converter are not part of Howl and
+# stay with the language.
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+
+# The Howlscript version Howl carries. Change it here, run this script, and commit
+# both this file and what it writes into lib/ext/howlscript.
+HOWLSCRIPT_VERSION=0.5.0
+
+# A checkout of the Howlscript repository, used instead of downloading when it is
+# there: its scripts/make-release builds the archive from its tag.
+HOWLSCRIPT_DIR=${HOWLSCRIPT_DIR:-$ROOT/../howlscript}
+RELEASE_URL=https://github.com/nilnor/howlscript/releases/download
+
+fail() {
+  echo "update-howlscript: $*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<EOF
+Usage: update-howlscript [<version>]
+
+Replaces lib/ext/howlscript with the release archive of <version>, which defaults to
+the version pinned in this script. The archive is built from the Howlscript checkout in
+\$HOWLSCRIPT_DIR ($HOWLSCRIPT_DIR) when there is one, and otherwise downloaded from the
+GitHub release for the version.
+
+Run it after changing HOWLSCRIPT_VERSION above, then commit this file together with
+lib/ext/howlscript. Nothing else in Howl refers to a version: howlscript.version gives
+the one that is loaded.
+EOF
+}
+
+version=$HOWLSCRIPT_VERSION
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  '') ;;
+  *) version=${1#v} ;;
+esac
+
+name=howlscript-$version
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+if [ -f "$HOWLSCRIPT_DIR/scripts/make-release" ]; then
+  echo "building $name from $HOWLSCRIPT_DIR"
+  archive=$("$HOWLSCRIPT_DIR/scripts/make-release" "v$version" | head -n 1) ||
+    fail "could not build the release from $HOWLSCRIPT_DIR"
+else
+  archive=$work/$name.tar.gz
+  echo "downloading $RELEASE_URL/v$version/$name.tar.gz"
+  curl -fsSL -o "$archive" "$RELEASE_URL/v$version/$name.tar.gz" ||
+    fail "could not get $name.tar.gz - pass HOWLSCRIPT_DIR to build it from a checkout"
+fi
+
+[ -f "$archive" ] || fail "no archive at $archive"
+tar -x -z -f "$archive" -C "$work" || fail "could not unpack $archive"
+[ -f "$work/howlscript/init.lua" ] || fail "$archive holds no howlscript directory"
+grep -q "version = '$version'," "$work/howlscript/init.lua" ||
+  fail "$archive is not version $version"
+
+mkdir -p "$ROOT/lib/ext"
+rm -rf "$ROOT/lib/ext/howlscript"
+mv "$work/howlscript" "$ROOT/lib/ext/howlscript"
+
+echo "lib/ext/howlscript is now $version:"
+(cd "$ROOT/lib/ext" && find howlscript -type f | sort | sed 's/^/  /')

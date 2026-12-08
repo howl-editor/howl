@@ -1,4 +1,4 @@
--- Copyright 2026 The Howl Developers
+-- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 -- Compile errors. The lexer, parser and compiler raise them as tables carrying the
@@ -37,18 +37,25 @@ local function display_name(chunkname)
   return (chunkname:gsub('^[@=]', ''))
 end
 
+-- The characters of `text` up to its byte column, for showing a byte column in
+-- characters, as multibyte text before it would otherwise skew it.
+local function chars_to(text, col)
+  local prefix = text:sub(1, col - 1)
+  local _, chars = prefix:gsub('[^\128-\191]', '')
+  return chars + 1
+end
+
 local function format(err, source, chunkname)
   local text = source_line(source, err.line)
   local prefix = text:sub(1, err.col - 1)
-  -- the column is reported in characters, so multibyte text doesn't skew it
-  local _, chars = prefix:gsub('[^\128-\191]', '')
+  local chars = chars_to(text, err.col)
   -- the caret line keeps the tabs of the source line, so the caret lines up
   local caret = prefix:gsub('[^\128-\191]', function(c)
     return c == '\t' and '\t' or ' '
   end):gsub('[\128-\191]', '')
 
   return string.format('%s:%d:%d: %s\n  %s\n  %s^',
-    display_name(chunkname), err.line, chars + 1, err.message, text, caret)
+    display_name(chunkname), err.line, chars, err.message, text, caret)
 end
 
 return {
@@ -56,4 +63,6 @@ return {
   is_compile_error = is_compile_error,
   format = format,
   display_name = display_name,
+  source_line = source_line,
+  chars_to = chars_to,
 }

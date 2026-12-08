@@ -3,7 +3,8 @@
 ROOT=$(cd $(dirname $0)/.. && pwd)
 cd $ROOT
 
-for d in spec bundles lib/ljglibs/spec lib/aullar/spec lib/howlscript/spec; do
+# The Howlscript compiler in lib/ext/howlscript is specced with its own project, not here.
+for d in spec bundles lib/ljglibs/spec lib/aullar/spec; do
   echo "$d >>"
   ./bin/howl-spec $d || exit 1
 done

@@ -1,4 +1,4 @@
--- Copyright 2026 The Howl Developers
+-- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 -- Turns Howlscript source into an array of tokens, ending with an 'eof' token.
@@ -24,13 +24,15 @@
 
 -- The JIT only slows code this recursive and branchy down: it keeps recording
 -- traces that abort, which made compiling several times slower.
-jit.off(true, true)
+if jit then jit.off(true, true) end
 
 local raise = require('howlscript.errors').raise
+local runtime = require('howlscript.runtime')
 
--- string functions are used directly rather than as methods, since Howl gives
--- strings an __index function that makes method calls slow
+-- string functions are used directly rather than as methods, since a program
+-- using the compiler can give strings an __index function, making method calls slow
 local byte, sub, find, match, gsub, gmatch = string.byte, string.sub, string.find, string.match, string.gsub, string.gmatch
+local format, floor, insert, concat = string.format, math.floor, table.insert, table.concat
 
 local keywords = {}
 for kw in ([[
@@ -40,24 +42,46 @@ for kw in ([[
   keywords[kw] = true
 end
 
-local ops3 = { ['...'] = true, ['..='] = true }
+local ops3 = {
+  ['...'] = true, ['..='] = true, ['//='] = true, ['<<='] = true, ['>>='] = true,
+}
 local ops2 = {
   ['..'] = true, ['=='] = true, ['=>'] = true, ['!='] = true, ['~='] = true,
   ['<='] = true, ['>='] = true, ['+='] = true, ['++'] = true, ['-='] = true,
   ['->'] = true, ['*='] = true, ['/='] = true, ['%='] = true, ['@@'] = true,
+  ['//'] = true, ['<<'] = true, ['>>'] = true, ['&='] = true, ['|='] = true,
+  ['^='] = true, ['::'] = true,
 }
 local ops1 = {
   ['.'] = true, ['='] = true, ['<'] = true, ['>'] = true, ['+'] = true,
   ['-'] = true, ['*'] = true, ['/'] = true, ['%'] = true, ['^'] = true,
   ['#'] = true, ['('] = true, [')'] = true, ['['] = true, [']'] = true,
   ['{'] = true, ['}'] = true, [','] = true, [':'] = true, ['@'] = true,
+  ['&'] = true, ['|'] = true, ['~'] = true,
 }
 
 local B_NL, B_CR, B_SPACE, B_TAB = byte('\n'), byte('\r'), byte(' '), byte('\t')
-local B_FF, B_BACKSLASH = byte('\f'), byte('\\')
+local B_FF, B_BACKSLASH, B_U = byte('\f'), byte('\\'), byte('u')
+local B_LBRACKET, B_HASH = byte('['), byte('#')
 
 local function is_space(b)
   return b == B_SPACE or b == B_TAB or b == B_CR or b == B_FF
+end
+
+-- The decimal escapes of a code point's UTF-8 bytes, which stand in for a \u{XXX}
+-- escape where Lua lacks those (5.2). It's encoded as Lua 5.3 does, in up to six
+-- bytes.
+local function utf8_escapes(cp)
+  if cp < 0x80 then return format('\\%03d', cp) end
+  local escapes = {}
+  local room = 0x3f -- the largest value the first byte has room for
+  repeat
+    insert(escapes, 1, format('\\%03d', 0x80 + cp % 0x40))
+    cp = floor(cp / 0x40)
+    room = floor(room / 2)
+  until cp <= room
+  insert(escapes, 1, format('\\%03d', 0x100 - 2 * (room + 1) + cp))
+  return concat(escapes)
 end
 
 local Lexer = {}
@@ -88,12 +112,39 @@ function Lexer:newline()
   self.sb = true
 end
 
+-- Checks that the indentation `ws` of a line compares with that of the lines before
+-- it in the same way whatever a tab's width: it must equal theirs or start with it,
+-- character for character. `self.indents` holds the indentations of the lines
+-- still open, outermost first, each starting with the one before, and
+-- `self.indent_lines` the last line with each.
+function Lexer:check_indent(ws, line)
+  local indents, lines = self.indents, self.indent_lines
+  local top = indents[#indents]
+  -- a line indented less closes the lines indented more
+  while #ws < #top and sub(top, 1, #ws) == ws do
+    indents[#indents], lines[#indents] = nil, nil
+    top = indents[#indents]
+  end
+  if ws == top then
+    lines[#indents] = line
+    return
+  end
+  if sub(ws, 1, #top) ~= top then
+    raise(format(
+      "this line's indentation mixes tabs and spaces unlike line %d's, so which is deeper depends on the tab width; indent both alike",
+      lines[#indents]), line, 1, #ws)
+  end
+  indents[#indents + 1] = ws
+  lines[#indents] = line
+end
+
 -- Adds a token spanning [spos, self.pos), starting on `line` (with `line_start`).
 function Lexer:add(t, v, spos, line, line_start)
   local first = self.at_line_start
   if first then
     -- indentation is measured on the line the token starts
     local ws = match(self.src, '^[ \t]*', line_start)
+    if self.indents then self:check_indent(ws, line) end
     local _, tabs = gsub(ws, '\t', '')
     self.indent = #ws - tabs + tabs * 4
   end
@@ -134,28 +185,53 @@ function Lexer:quoted_string(q)
     end
   end
 
+  -- A missing closing quote shows up at a later string, whose opening quote closes
+  -- the one missing it, so the error names the last string that ran over a line
+  -- break, which is likely where the quote is missing.
+  local spans_lines = false
+  local function unterminated()
+    local message = 'unterminated string'
+    if self.multiline_string_at then
+      message = format(
+        '%s; the string opened on line %d runs over a line break, so its closing quote may be missing',
+        message, self.multiline_string_at)
+    end
+    self:error(message, spos, sline, sline_start)
+  end
+
   while true do
     local b = byte(src, pos)
     if not b then
-      self:error('unterminated string', spos, sline, sline_start)
+      unterminated()
     elseif b == qb then
       pos = pos + 1
       break
     elseif b == B_BACKSLASH then
       local nb = byte(src, pos + 1)
       if not nb then
-        self:error('unterminated string', spos, sline, sline_start)
+        unterminated()
       end
-      buf[#buf + 1] = sub(src, pos, pos + 1)
-      pos = pos + 2
-      if nb == B_NL then
-        self.pos = pos
-        self:newline()
-      elseif nb == B_CR and byte(src, pos) == B_NL then
-        buf[#buf + 1] = '\n'
-        pos = pos + 1
-        self.pos = pos
-        self:newline()
+      local hex = nb == B_U and not self.target.u_escapes and match(src, '^{(%x+)}', pos + 2)
+      local cp = hex and tonumber(hex, 16)
+      if nb == B_HASH and q == '"' then
+        -- \# is a # that doesn't start an interpolation, which Lua knows as plain #
+        buf[#buf + 1] = '#'
+        pos = pos + 2
+      elseif cp and cp <= 0x7FFFFFFF then
+        buf[#buf + 1] = utf8_escapes(cp)
+        pos = pos + #hex + 4
+      else
+        buf[#buf + 1] = sub(src, pos, pos + 1)
+        pos = pos + 2
+        if nb == B_NL then
+          self.pos = pos
+          self:newline()
+        elseif nb == B_CR and byte(src, pos) == B_NL then
+          buf[#buf + 1] = '\n'
+          pos = pos + 1
+          self.pos = pos
+          self:newline()
+        end
       end
     elseif b == B_NL or b == B_CR then
       -- a raw line break; Lua needs it escaped, which keeps the lines aligned too
@@ -166,9 +242,11 @@ function Lexer:quoted_string(q)
       pos = pos + 1
       self.pos = pos
       self:newline()
+      spans_lines = true
     elseif q == '"' and b == byte('#') and byte(src, pos + 1) == byte('{') then
       flush()
       local inner = new_lexer(src, pos + 2, self.line, self.line_start, self.indent)
+      inner.target = self.target
       inner.at_line_start = false
       inner.sb = false
       local line, col = self.line, pos - self.line_start + 1
@@ -191,6 +269,7 @@ function Lexer:quoted_string(q)
   flush()
   self.pos = pos
   self.at_line_start, self.sb = at_line_start, sb
+  if spans_lines then self.multiline_string_at = sline end
   return parts, sline, sline_start, spos
 end
 
@@ -272,10 +351,17 @@ function Lexer:run(in_interpolation)
     elseif b == byte('-') and byte(src, pos + 1) == byte('-') then
       local prev = self.tokens[#self.tokens]
       if prev and not self.sb and (prev.t == 'name' or (prev.t == 'op' and prev.v == ']')) then
-        -- '--' touching a name or ']' is the decrement operator
+        -- '--' touching a name is the decrement operator. Touching ']' it's lexed as
+        -- one too, for the parser to reject, as t[i]-- taken as t[i] and a comment
+        -- would return t[i] at the end of a function
         self.pos = pos + 2
         self:add('op', '--', pos, self.line, self.line_start)
       else
+        -- Lua's block comments would end at their ]], but this one runs to the end
+        -- of the line, taking code after the ]] or leaving the next lines as code
+        if byte(src, pos + 2) == B_LBRACKET and byte(src, pos + 3) == B_LBRACKET then
+          self:error("Howlscript has no block comments, so '--[[' comments out the rest of its line only; start each line of a comment with '--', and write '-- [[' for a comment starting with [[", pos)
+        end
         self.pos = find(src, '\n', pos, true) or #src + 1
         self.sb = true
       end
@@ -350,8 +436,14 @@ finish = function(tokens, line, col, indent)
   }
 end
 
-local function lex(src)
-  local lexer = new_lexer(src, 1, 1, 1, 0)
+-- Lexes for the Lua `target` describes (see targets.lua), by default the running one.
+local function lex(src, target)
+  -- a first line starting with #!, as in `#!/usr/bin/env howlscript`, is skipped
+  -- like a comment, so scripts can be run directly; its line break stays
+  local start = sub(src, 1, 2) == '#!' and (find(src, '\n', 1, true) or #src + 1) or 1
+  local lexer = new_lexer(src, start, 1, 1, 0)
+  lexer.target = target or runtime
+  lexer.indents, lexer.indent_lines = { '' }, { 1 }
   lexer:run(false)
   finish(lexer.tokens, lexer.line, lexer.pos - lexer.line_start + 1, 0)
   return lexer.tokens

@@ -36,7 +36,14 @@ compiled in the traditional sense, for Howl they are all compiled down to
 LuaJIT byte code. This is done for performance reasons, as we are mindful of the
 startup time for Howl.
 
-[Howlscript]: https://github.com/howl-editor/howl/blob/master/lib/howlscript/REFERENCE.md
+[Howlscript]: https://howlscript.io/reference/
+
+Howlscript is a project of its own, and Howl carries a release of it in
+`lib/ext/howlscript`, reference included. `bin/update-howlscript` replaces that
+copy with the version pinned in the script, building the archive from a checkout
+of [its repository](https://github.com/nilnor/howlscript) when one is there and
+downloading the GitHub release otherwise. The compiler's specs, the `howlscript`
+command and the MoonScript converter live with the language, not in Howl.
 
 While the use of byte code does not present a problem for end users who simply
 install Howl once, it must be accounted for when making changes, or when trying

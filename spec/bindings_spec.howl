@@ -285,7 +285,9 @@ describe 'bindings', ->
             keymap = { k: -> error('a to the k log') }
             bindings.process({ character: 'k', key_code: 65 }, 'mybad', { keymap })
             assert.is_not.equal #log.entries, 0
-            assert.equal log.entries[#log.entries].message, 'a to the k log'
+            msg = log.entries[#log.entries].message
+            -- the message names the line the error was raised at
+            assert.matches 'bindings_spec%.howl:%d+: a to the k log$', msg
 
       context 'when the handler is a string', ->
         it 'runs the command with command.run() and returns true', ->

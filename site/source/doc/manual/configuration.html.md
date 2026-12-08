@@ -19,7 +19,7 @@ Inside this _user directory_, it searches for one of:
 - `init.lua`, written in [Lua](http://www.lua.org)
 - `init.howl`, written in [Howlscript], the successor to Moonscript for Howl
 
-[Howlscript]: https://github.com/howl-editor/howl/blob/master/lib/howlscript/REFERENCE.md
+[Howlscript]: https://howlscript.io/reference/
 
 Which flavor to pick depends on your preference with regards to these languages.
 Should there be more than one, Howl loads `init.howl`, `init.lua` or `init.moon`,

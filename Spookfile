@@ -66,10 +66,6 @@ watch "lib", "spec", ->
       base = event.path\match "^lib/ljglibs/(.*)%.#{ext}$"
       run_spec spec_for("lib/ljglibs/spec/#{base}"), event
 
-  -- the compiler's parts all feed each other, so any change runs the whole suite
-  on_changed "^lib/howlscript/.+%.lua$", (event) ->
-    run_spec "lib/howlscript/spec", event
-
 watch "bundles", ->
   for ext in *{'moon', 'howl'}
     on_changed "_spec%.#{ext}$", (event) ->

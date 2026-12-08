@@ -1,4 +1,4 @@
--- Copyright 2026 The Howl Developers
+-- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 -- Parses the tokens from the lexer into an AST: a list of statement nodes.
@@ -11,25 +11,34 @@
 --   String{q, parts}: parts are text (ready for Lua, inside quote q) or expressions
 --   WithField{name} (.x in a with block), WithCall{name, args} (:x() in a with block)
 --   Field{obj, name}, Index{obj, key}, Slice{obj, start, stop, step}
---   Call{fn, args}, MethodCall{obj, name, args}
---   Unop{op, e}, Binop{op, l, r}, Paren{e}
+--   Call{fn, args, table_call}, MethodCall{obj, name, args}: table_call is set for
+--     a table after a name, `f {a}`
+--   Unop{op, e}, Binop{op, l, r, op_tok}, Paren{e}: op_tok is the operator's token
+--   IsA{obj, cls, op_tok}: `obj is_a cls`
 --   Table{entries, implicit}: entries are {k = 'pos', v}, {k = 'named', key, v} or
 --     {k = 'expr', key, v}, where `key` is a string or, for 'expr', an expression
---   Func{params, body, fat}: params are {name, tok, default, pattern, vararg}
+--   Func{params, body, fat, inline}: params are {name, tok, default, vararg}, and
+--     inline is set for a body on the line of the arrow
 --   Comprehension{kind = 'list', expr, clauses} or {kind = 'table', kexpr, vexpr,
 --     clauses}: clauses are a For or ForIn node without a body, optionally followed
 --     by {k = 'filter', cond, unless} for `if cond` or `unless cond`
 --   Raw{code}: Lua code, only created by the compiler
 --
 -- Statements (With can also be a value):
---   Assign{targets, values}, Update{target, op, value}, ExprStmt{exprs}
---   Return{values}, Break, Continue
---   Local{names, values}
+--   Assign{targets, values, attribs}, Update{target, op, value, op_tok},
+--     ExprStmt{exprs}: an Update's op is the binary operator it applies, and op_tok
+--     its own token
+--   Return{values}, Break, Continue, Goto{label, label_tok}, Label{name, name_tok}
+--   Local{names, values, attribs}
+--   attribs, when a statement declares names with `<const>` or `<close>`, holds
+--   the attribute's name token by the index of its target or name; an Assign's
+--   targets are then all Names
 --   If{conds, bodies, else_body, unless, decorator}
 --   Switch{subject, clauses = {{values, body, line}}, else_body}
 --   With{target, body}, Do{body}, While{cond, body}
 --   For{var, var_tok, start, stop, step, body}
---   ForIn{vars, exprs, body} or {vars, star, body} for `in *t`
+--   ForIn{vars, exprs, body} or {vars, star, body} for `in *t`; a For or ForIn
+--     from a `for` modifier has `modifier` set
 --   Class{name, parent, body}: the body holds statements and the items
 --     {k = 'prop', key, value}, {k = 'classvar', key, value},
 --     {k = 'accessor', kind, name, name_tok, value}, where kind is 'get' or 'set',
@@ -53,7 +62,7 @@
 
 -- The JIT only slows code this recursive and branchy down: it keeps recording
 -- traces that abort, which made compiling several times slower.
-jit.off(true, true)
+if jit then jit.off(true, true) end
 
 local raise = require('howlscript.errors').raise
 
@@ -65,16 +74,28 @@ local binops = {
   ['or'] = { 1, 1 }, ['and'] = { 2, 2 },
   ['<'] = { 3, 3 }, ['>'] = { 3, 3 }, ['<='] = { 3, 3 }, ['>='] = { 3, 3 },
   ['=='] = { 3, 3 }, ['!='] = { 3, 3 }, ['~='] = { 3, 3 },
-  ['..'] = { 5, 4 },
-  ['+'] = { 6, 6 }, ['-'] = { 6, 6 },
-  ['*'] = { 7, 7 }, ['/'] = { 7, 7 }, ['%'] = { 7, 7 },
-  ['^'] = { 10, 9 },
+  -- an infix keyword, lexed as a name like `extends` so it isn't reserved. It binds
+  -- tighter than the comparisons, so a == b is_a C compares with a test
+  ['is_a'] = { 4, 4 },
+  ['|'] = { 5, 5 }, ['~'] = { 6, 6 }, ['&'] = { 7, 7 },
+  ['<<'] = { 8, 8 }, ['>>'] = { 8, 8 },
+  ['..'] = { 10, 9 },
+  ['+'] = { 11, 11 }, ['-'] = { 11, 11 },
+  ['*'] = { 12, 12 }, ['/'] = { 12, 12 }, ['//'] = { 12, 12 }, ['%'] = { 12, 12 },
+  ['^'] = { 15, 14 },
 }
-local UNARY_PRIORITY = 8
+local UNARY_PRIORITY = 13
+
+local comparisons = {
+  ['<'] = true, ['>'] = true, ['<='] = true, ['>='] = true,
+  ['=='] = true, ['!='] = true, ['~='] = true,
+}
 
 local update_ops = {
-  ['+='] = '+', ['-='] = '-', ['*='] = '*', ['/='] = '/', ['%='] = '%',
+  ['+='] = '+', ['-='] = '-', ['*='] = '*', ['/='] = '/', ['//='] = '//', ['%='] = '%',
+  ['^='] = '^',
   ['..='] = '..', ['or='] = 'or', ['and='] = 'and',
+  ['&='] = '&', ['|='] = '|', ['<<='] = '<<', ['>>='] = '>>',
 }
 
 local assignable = {
@@ -102,6 +123,21 @@ local function describe(t)
   if t.t == 'eof' then return 'end of input' end
   if t.t == 'string' then return 'a string' end
   return "'" .. t.v .. "'"
+end
+
+-- The source of a function expression, for error messages: a name or a chain of
+-- fields, or nil for anything else.
+local function fn_text(e)
+  local k = e.k
+  if k == 'Name' then return e.v end
+  if k == 'Super' then return 'super' end
+  if k == 'SelfField' then return '@' .. e.name end
+  if k == 'ClassField' then return '@@' .. e.name end
+  if k == 'WithField' then return '.' .. e.name end
+  if k == 'Field' then
+    local obj = fn_text(e.obj)
+    return obj and obj .. '.' .. e.name
+  end
 end
 
 local function new_parser(tokens, with_depth)
@@ -234,8 +270,7 @@ end
 
 -- Whether expression lists can continue past a ','. Inside call arguments and
 -- tables it separates the entries, also after an inline body there, which it ends:
--- `f(-> a, b)` passes a function returning a, and b. Unlike in MoonScript, where the
--- body takes the rest of the line.
+-- `f(-> a, b)` passes a function returning a, and b.
 function Parser:lists_allowed()
   local k = self:kind()
   return k == 'block' or k == 'header' or k == 'group'
@@ -384,6 +419,28 @@ function Parser:statement()
     elseif v == 'continue' then
       stmt = node('Continue', self:advance())
     end
+  elseif t.t == 'name' and t.v == 'goto' then
+    -- a Lua keyword, lexed as a name so that it works as a key
+    self:advance()
+    local label = self.t
+    if label.t ~= 'name' or label.first then
+      self:error("expected the name of a label after 'goto', as in 'goto done'", label)
+    end
+    stmt = node('Goto', t, { label = self:advance().v, label_tok = label })
+  elseif is_op(t, '::') then
+    self:advance()
+    local name = self.t
+    if name.t ~= 'name' or name.first then
+      self:error("expected the name of a label after '::', as in '::done::'", name)
+    end
+    self:advance()
+    self:expect_op('::')
+    self.ref = saved_ref
+    -- no modifiers: a label is where a goto lands, not something to run
+    return node('Label', t, { name = name.v, name_tok = name })
+  elseif t.t == 'name' and (t.v == 'repeat' or t.v == 'until') then
+    -- Lua keywords, lexed as names, that would otherwise only get "unexpected indentation"
+    self:error("Howlscript has no repeat ... until; loop with 'while true' and break where the condition goes, as in 'break if done'", t)
   end
 
   stmt = self:decorators(stmt or self:simple_statement())
@@ -430,10 +487,35 @@ function Parser:decorators(stmt)
     end
     head.body = { body }
     head.line = stmt.line
+    head.modifier = true
     return head
   end
 
   return stmt
+end
+
+-- Lua drops the values that an assignment has no target for, which is never
+-- meant: x = f {a}, b looks like passing b to f.
+local function check_value_count(values, n_targets)
+  -- a one-line function's body runs to the end of the line, so in
+  -- `a, b = -> f(), -> g()` it takes the second function, and b gets nothing
+  local last = values[#values]
+  if #values < n_targets and last.k == 'Func' and last.inline and #last.body == 1
+    and last.body[1].k == 'ExprStmt' and #last.body[1].exprs > 1 then
+    local taken = last.body[1].exprs[2]
+    raise(string.format("this one-line function's body runs to the end of the line, taking the values from here on, which leaves %d value%s for %d targets; put the function in parentheses, as in a, b = (-> x), y",
+      #values, #values == 1 and '' or 's', n_targets), taken.line, taken.col)
+  end
+  if #values <= n_targets then return end
+  local extra = values[n_targets + 1]
+  local message = string.format('%d values for %d target%s; the values after the %s would be dropped',
+    #values, n_targets, n_targets == 1 and '' or 's',
+    n_targets == 1 and 'first' or 'first ' .. n_targets)
+  local last = values[n_targets]
+  if last.k == 'Call' and last.table_call then
+    message = message .. ", as a call with a table after it takes only the table; to pass more, write f({...}, b)"
+  end
+  raise(message, extra.line, extra.col)
 end
 
 function Parser:target(e)
@@ -447,6 +529,19 @@ end
 
 function Parser:simple_statement()
   local t = self.t
+
+  -- names declared with attributes, `max <const> = 10`
+  if self:attributed_targets() then
+    local names, attribs = self:names('declare')
+    self:advance() -- the '='
+    self:continuation()
+    local values = self:expr_list()
+    check_value_count(values, #names)
+    local targets = {}
+    for i, n in ipairs(names) do targets[i] = node('Name', n, { v = n.v }) end
+    return node('Assign', t, { targets = targets, values = values, attribs = attribs })
+  end
+
   self.bare_at = self:kind() == 'block' and self.i or nil
   local exprs = self:expr_list()
   local nt = self.t
@@ -458,7 +553,9 @@ function Parser:simple_statement()
     end
     self:advance()
     self:continuation()
-    return node('Assign', t, { targets = targets, values = self:expr_list() })
+    local values = self:expr_list()
+    check_value_count(values, #targets)
+    return node('Assign', t, { targets = targets, values = values })
   end
 
   if nt.t == 'op' and (update_ops[nt.v] or nt.v == '++' or nt.v == '--') then
@@ -469,6 +566,11 @@ function Parser:simple_statement()
     if target.k == 'Pattern' then
       self:error("'" .. nt.v .. "' can't be used with destructuring", nt)
     end
+    if (nt.v == '++' or nt.v == '--') and target.k == 'Index' then
+      -- only after a name, so that a '--' after other code starts a comment, as in Lua
+      self:error(string.format("'%s' only follows a name; write %s= 1 here",
+        nt.v, nt.v == '++' and '+' or '-'), nt)
+    end
     self:advance()
     if nt.v == '++' or nt.v == '--' then
       return node('Update', t, {
@@ -478,7 +580,9 @@ function Parser:simple_statement()
       })
     end
     self:continuation()
-    return node('Update', t, { target = target, op = update_ops[nt.v], value = self:expr() })
+    return node('Update', t, {
+      target = target, op = update_ops[nt.v], value = self:expr(), op_tok = nt,
+    })
   end
 
   return node('ExprStmt', t, { exprs = exprs })
@@ -515,7 +619,9 @@ function Parser:if_()
     local e = self.t
     -- `else` follows on the same line, or lines up with the line the if started on
     local aligned = not e.first or (e.t ~= 'eof' and e.indent == ref)
-    if is_kw(e, 'elseif') and aligned and not unless then
+    if is_kw(e, 'elseif') and aligned and unless then
+      self:error("'unless' takes no 'elseif'; use 'if not', or nest an 'if' in its 'else'", e)
+    elseif is_kw(e, 'elseif') and aligned then
       self:advance()
       n.conds[#n.conds + 1] = self:header_cond()
       n.bodies[#n.bodies + 1] = self:body('then')
@@ -727,7 +833,7 @@ function Parser:class_item()
     if is_op(n, '{') then
       return self:meta()
     end
-    -- as PropertyObject's `@meta __tostring: ...` did
+    -- metamethods given as named arguments, as in `meta __tostring: ...`
     local c = self:peek(2)
     if is_name_like(n) and is_op(c, ':') and not c.sb and c.sa then
       self:error("'meta' takes a table; write 'meta {" .. n.v .. ": ...}'", n)
@@ -762,8 +868,20 @@ function Parser:accessor()
     line = t.line, col = t.col }
 end
 
+-- Whether the tokens from index j are `<const>` or `<close>`, Lua 5.4's attributes
+-- of a local, which go after a name being declared.
+function Parser:attrib_at(j)
+  local toks = self.toks
+  local t, n, c = toks[j], toks[j + 1], toks[j + 2]
+  return t and n and c and is_op(t, '<') and not t.first and n.t == 'name'
+    and (n.v == 'const' or n.v == 'close') and is_op(c, '>')
+end
+
+-- Names to declare, each optionally followed by an attribute, as in
+-- `a <const>, b`. Returns the name tokens, and the attributes' name tokens by the
+-- index of their names, or nil when there are none.
 function Parser:names(what)
-  local names = {}
+  local names, attribs = {}, nil
   repeat
     local n = self.t
     if n.t ~= 'name' then
@@ -771,19 +889,46 @@ function Parser:names(what)
     end
     self:advance()
     names[#names + 1] = n
+    if self:attrib_at(self.i) then
+      self:advance()
+      attribs = attribs or {}
+      attribs[#names] = self:advance()
+      self:advance()
+    end
   until not self:accept_op(',')
-  return names
+  return names, attribs
+end
+
+-- Whether the statement starting here assigns names of which some carry an
+-- attribute, as in `max <const> = 10`: names, each optionally followed by one,
+-- separated by ',' and followed by '='.
+function Parser:attributed_targets()
+  local toks, j, found = self.toks, self.i, false
+  while toks[j] and toks[j].t == 'name' do
+    j = j + 1
+    if self:attrib_at(j) then
+      found = true
+      j = j + 3
+    end
+    local sep = toks[j]
+    if not sep or not is_op(sep, ',') then
+      return found and sep ~= nil and is_op(sep, '=')
+    end
+    j = j + 1
+  end
+  return false
 end
 
 function Parser:local_()
   local t = self:advance()
-  local names = self:names('declare')
+  local names, attribs = self:names('declare')
   local values
   if self:accept_op('=') then
     self:continuation()
     values = self:expr_list()
+    check_value_count(values, #names)
   end
-  return node('Local', t, { names = names, values = values })
+  return node('Local', t, { names = names, values = values, attribs = attribs })
 end
 
 function Parser:return_()
@@ -830,6 +975,7 @@ end
 local function binop_priority(t)
   if t.t == 'op' then return binops[t.v] end
   if t.t == 'keyword' and (t.v == 'and' or t.v == 'or') then return binops[t.v] end
+  if t.t == 'name' and t.v == 'is_a' then return binops.is_a end
 end
 
 function Parser:expr(limit)
@@ -837,7 +983,7 @@ function Parser:expr(limit)
   local t = self.t
   local left
 
-  if is_kw(t, 'not') or is_op(t, '-') or is_op(t, '#') then
+  if is_kw(t, 'not') or is_op(t, '-') or is_op(t, '#') or is_op(t, '~') then
     self:advance()
     left = node('Unop', t, { op = t.v, e = self:expr(UNARY_PRIORITY) })
   else
@@ -848,10 +994,32 @@ function Parser:expr(limit)
     local op = self.t
     local priority = binop_priority(op)
     if not priority or priority[1] <= limit or self:ends_here() then break end
+    -- `not x is_a C` and `not a == b` read as negated tests, but `not` binds tighter
+    if op.v == 'is_a' and left.k == 'Unop' and left.op == 'not' then
+      raise("'not' binds tighter than 'is_a', so this is (not x) is_a C; write not (x is_a C)",
+        left.line, left.col, 3)
+    end
+    if comparisons[op.v] then
+      if left.k == 'Unop' and left.op == 'not' then
+        local hint = (op.v == '==' and 'a != b, or ') or ((op.v == '!=' or op.v == '~=') and 'a == b, or ') or ''
+        raise(string.format("'not' binds tighter than '%s', so this is (not a) %s b; write %snot (a %s b)",
+          op.v, op.v, hint, op.v), left.line, left.col, 3)
+      end
+      -- Lua compares the first comparison's boolean with the next value
+      if left.k == 'Binop' and comparisons[left.op] then
+        self:error(string.format(
+          "comparisons don't chain, so this compares the boolean before '%s'; write a %s b and b %s c",
+          op.v, left.op, op.v), op)
+      end
+    end
     self:advance()
     self:continuation()
     local right = self:expr(priority[2])
-    left = node('Binop', left, { op = op.v, l = left, r = right })
+    if op.v == 'is_a' then
+      left = node('IsA', left, { obj = left, cls = right, op_tok = op })
+    else
+      left = node('Binop', left, { op = op.v, l = left, r = right, op_tok = op })
+    end
   end
 
   return left
@@ -938,8 +1106,9 @@ end
 
 -- the arguments of a method call: `(...)`, a single touching string, a single table
 -- or, when `at_start` of a statement, arguments without parentheses. The second
--- value is true for the last, which end the expression.
-function Parser:method_args(name, colon, at_start)
+-- value is true for the last, which end the expression. `obj` is the source of the
+-- receiver for error messages, if it's simple enough to show.
+function Parser:method_args(name, colon, at_start, obj)
   local t = self.t
   if is_op(t, '(') and not t.sb then
     return self:call_args()
@@ -948,7 +1117,7 @@ function Parser:method_args(name, colon, at_start)
     return { self:string(t) }
   elseif self:table_arg(at_start) then
     return { self:table() }
-  elseif self:bare_call(at_start) then
+  elseif self:bare_call(at_start, (obj or '') .. ':' .. name) then
     return self:bare_args(), true
   end
   self:error(string.format(
@@ -973,10 +1142,10 @@ function Parser:postfix(e, name_end, at_start)
   while true do
     local t = self.t
     if (name_end or e.k == 'Super') and self:table_arg(at_start) then
-      e = node('Call', e, { fn = e, args = { self:table() } })
+      e = node('Call', e, { fn = e, args = { self:table() }, table_call = true })
       name_end = false
     elseif t.sb then
-      if (name_end or e.k == 'Super') and self:bare_call(at_start) then
+      if (name_end or e.k == 'Super') and self:bare_call(at_start, fn_text(e)) then
         return node('Call', e, { fn = e, args = self:bare_args() })
       end
       break
@@ -1000,7 +1169,7 @@ function Parser:postfix(e, name_end, at_start)
       if t.sa or not is_name_like(n) or n.sb then break end
       self:advance()
       self:advance()
-      local args, bare = self:method_args(n.v, t, at_start)
+      local args, bare = self:method_args(n.v, t, at_start, fn_text(e) or 'obj')
       e = node('MethodCall', e, { obj = e, name = n.v, args = args })
       if bare then return e end
       name_end = false
@@ -1067,6 +1236,13 @@ function Parser:entry_kind()
     self:error("add a space after ':' when giving a key", n)
   end
 
+  if t.t == 'number' and is_op(n, ':') and not n.sb then
+    local n2 = self:peek(2)
+    if n.sa or not is_name_like(n2) or n2.sb then -- else a method call, 5:type()
+      self:error(string.format("a number key goes in brackets, as in [%s]: value", t.v), t)
+    end
+  end
+
   if is_op(t, ':') and not t.sa and is_name_like(n) and not n.sb then
     local n2 = self:peek(2)
     if (is_op(n2, '(') or n2.t == 'string') and not n2.sb then
@@ -1129,7 +1305,9 @@ function Parser:entry(kind)
 end
 
 -- Consumes the separator after an entry in call arguments or a table: a ',' or a
--- line break. Returns false at the closing bracket.
+-- line break. Returns false at the closing bracket. A line starting with '-' or
+-- '~' reads as continuing the expression before it, as it would in parentheses,
+-- so it needs a ',' to start a new entry.
 function Parser:separator(closer)
   local t = self.t
   if is_op(t, ',') then
@@ -1137,7 +1315,14 @@ function Parser:separator(closer)
     return true
   end
   if is_op(t, closer) then return false end
-  if t.first and t.t ~= 'eof' then return true end
+  if t.first and t.t ~= 'eof' then
+    if is_op(t, '-') or is_op(t, '~') then
+      self:error(string.format(
+        "a line break separates entries here, so this '%s' would start a new one; end the line before with ',' for a new entry, or move the '%s' there to continue its expression",
+        t.v, t.v), t)
+    end
+    return true
+  end
   if t.t == 'eof' then return true end -- reported as unclosed by the caller
   self:unexpected(t)
 end
@@ -1190,7 +1375,9 @@ function Parser:starts_bare_args()
   local t = self.t
   if t.first or not t.sb then return false end
   local tt, v = t.t, t.v
-  if tt == 'name' or tt == 'number' or tt == 'string' then return true end
+  -- `is_a` is an infix keyword, never the start of bare arguments
+  if tt == 'name' then return v ~= 'is_a' end
+  if tt == 'number' or tt == 'string' then return true end
   if tt == 'keyword' then
     return v == 'not' or v == 'nil' or v == 'true' or v == 'false'
   end
@@ -1214,21 +1401,43 @@ end
 -- allowed when the call starts a statement directly in a block (`at_start`), and an
 -- error anywhere else but in a block header, where the token more likely starts the
 -- body after a missing 'then' or 'do'; that's left to the header to report.
-function Parser:bare_call(at_start)
+-- `fn` is the source of the function called, if it's simple enough to show, which
+-- the errors use to show the call with parentheses.
+function Parser:bare_call(at_start, fn)
   if not self:starts_bare_args() then return false end
   if at_start then return true end
+  local message
   for i = #self.ctx, 1, -1 do
     local k = self.ctx[i].kind
     if k == 'block' then break end
     if k == 'header' then return false end
     if k == 'bare' then
-      self:error('a call in the arguments of a call without parentheses needs parentheses, as in f x, g(y)')
+      message = 'a call in the arguments of a call without parentheses needs parentheses'
+      break
     end
     if k ~= 'inline' then
-      self:error('a call inside brackets needs parentheses, as in f(x)')
+      message = 'a call inside brackets needs parentheses'
+      break
     end
   end
-  self:error('only a call that is a statement of its own can leave out its parentheses; write f(x) here')
+  message = message or 'only a call that is a statement of its own can leave out its parentheses'
+  self:error(string.format('%s; write %s(%s) here', message, fn or 'f', self:arg_text()))
+end
+
+-- The source of the argument starting at the current token, for an error message:
+-- the token when it's a name, number or plain string ending the argument, or '...'.
+function Parser:arg_text()
+  local t, n = self.t, self:peek(1)
+  local text
+  if t.t == 'name' or t.t == 'number' or t.t == 'keyword' then
+    text = t.v
+  elseif t.t == 'string' and t.q ~= '[' and #t.parts == 1 and type(t.parts[1]) == 'string' then
+    text = t.q .. t.parts[1] .. t.q
+  end
+  if not text then return '...' end
+  if is_op(n, ',') and not n.first then return text .. ', ...' end
+  if n.first or n.t == 'eof' or is_closer(n) then return text end
+  return '...'
 end
 
 -- The arguments of a call without parentheses, which run to the end of the line.
@@ -1376,7 +1585,7 @@ function Parser:params()
       self:advance()
       p.name = t.v
     elseif is_op(t, '{') then
-      p.pattern = self:pattern(self:table())
+      self:error("Howlscript has no destructured parameters; take a plain one and destructure it in the body, as in (p) -> {:x, :y} = p", t)
     else
       self:error('expected a parameter, found ' .. describe(t), t)
     end
@@ -1411,6 +1620,7 @@ function Parser:func(params, start)
     n.body = {}
   else
     n.body = self:inline_body()
+    n.inline = true
   end
   return n
 end

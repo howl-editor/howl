@@ -3,7 +3,8 @@
 ROOT=$(cd $(dirname $0)/.. && pwd)
 cd $ROOT
 
-for d in lib/howl lib/aullar lib/ljglibs lib/howlscript lib/scripts bundles spec; do
+# lib/ext is vendored, so it is linted with its own projects
+for d in lib/howl lib/aullar lib/ljglibs lib/scripts bundles spec; do
   echo "$d >>"
   ./bin/howl-lint $d || exit 1
 done

@@ -29,7 +29,7 @@ describe 'howlscript inspector', ->
       byte_start_col: 7
       byte_end_col: 10
       type: 'error'
-      message: 'only a call that is a statement of its own can leave out its parentheses; write f(x) here'
+      message: 'only a call that is a statement of its own can leave out its parentheses; write f(foo) here'
     }}, inspector(buffer_with("x = 1\ny = f foo"))
 
   it 'reports a parameter shadowing a local', ->

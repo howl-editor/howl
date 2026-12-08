@@ -22,7 +22,7 @@ and fully customizable. It's built on top of the very fast
 [LuaJIT](http://luajit.org) runtime, uses [Gtk](http://www.gtk.org) for its
 interface, and can be extended in [Lua](http://www.lua.org),
 [Moonscript](http://www.moonscript.org) or
-[Howlscript](lib/howlscript/REFERENCE.md), the successor to Moonscript that Howl
+[Howlscript](https://howlscript.io), the successor to Moonscript that Howl
 itself is written in. It's known to work on Linux, but
 should work on at least the \*BSD's as well.
 

@@ -117,4 +117,4 @@ speaking use Scintillua, it reuses a lot of its lexers.
 
 "Elegant Lua unit testing". Used in Howl for its specs.
 
-[Howlscript]: https://github.com/howl-editor/howl/blob/master/lib/howlscript/REFERENCE.md
+[Howlscript]: https://howlscript.io/reference/

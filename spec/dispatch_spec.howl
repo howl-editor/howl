@@ -25,7 +25,8 @@ describe 'dispatch', ->
       it 'returns false, the error message and the coroutine', ->
         status, err, co = dispatch.launch(-> error('foo'))
         assert.is_false status
-        assert.equals 'foo', err
+        -- the message names the line the error was raised at
+        assert.matches 'dispatch_spec%.howl:%d+: foo$', err
         assert.equals 'dead', coroutine.status(co)
 
   describe 'wait()', ->

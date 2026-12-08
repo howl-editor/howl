@@ -23,7 +23,6 @@ and reports which one it was.
   lib/howl/X.<ext>          -> spec/X_spec.<howl|moon>
   lib/aullar/X.<ext>        -> lib/aullar/spec/X_spec.<howl|moon>
   lib/ljglibs/X.<ext>       -> lib/ljglibs/spec/X_spec.<howl|moon>
-  lib/howlscript/X.lua      -> lib/howlscript/spec (the whole suite)
   bundles/<b>/<d>/X.<ext>   -> bundles/<b>/<d>/spec/X_spec.<howl|moon>
   *_spec.moon, *_spec.howl  -> itself
 
@@ -46,7 +45,6 @@ spec_in() {
 spec_for() {
   case "$1" in
     *_spec.moon|*_spec.howl) printf '%s\n' "$1"; return ;;
-    lib/howlscript/*.lua) printf '%s\n' "lib/howlscript/spec"; return ;;
     *.moon|*.howl|*.lua) ;;
     *) return ;;
   esac

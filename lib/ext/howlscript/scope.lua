@@ -1,10 +1,12 @@
--- Copyright 2026 The Howl Developers
+-- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 -- Lexical scopes, as the compiler walks the AST. A scope holds the locals declared
--- in it.
+-- in it, by name in `names` and in the order of their declarations in `order`, and
+-- the compiler adds `fn`, the function it's in, and `labels`, the labels of its
+-- block.
 
-jit.off(true, true) -- see the note in compiler.lua
+if jit then jit.off(true, true) end -- see the note in compiler.lua
 
 local Scope = {}
 Scope.__index = Scope
@@ -13,12 +15,18 @@ local function new(parent)
   return setmetatable({
     parent = parent,
     names = {},
+    order = {},
   }, Scope)
 end
 
-function Scope:declare(name, line)
-  local decl = { line = line }
+-- Declares the local `name`, by default without a column or a kind, which the
+-- linter reports (see linter.lua).
+function Scope:declare(name, line, col, what)
+  local decl = { line = line, name = name, col = col, what = what }
   self.names[name] = decl
+  self.order[#self.order + 1] = decl
+  -- the linter records what a scope declares, as it goes (see linter.lua)
+  if self.usage then self.usage:declare(self, decl) end
   return decl
 end
 
