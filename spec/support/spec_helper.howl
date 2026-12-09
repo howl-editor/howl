@@ -15,7 +15,7 @@ _G.Spy = require('howl.spec.spy')
 _G.context = describe
 
 -- includes assertion
-includes = (state, args) ->
+includes = (_, args) ->
   t, b = table.unpack(args)
   if type(t) == 'string'
     return t:contains(b), args
@@ -31,7 +31,7 @@ say:set("assertion.includes.negative", "Expected '%s' to not include '%s'")
 assert:register("assertion", "includes", includes, "assertion.includes.positive", "assertion.includes.negative")
 
 -- match assertion
-match = (state, args) ->
+match = (_, args) ->
   target, pattern = table.unpack(args)
   return target:match(pattern) != nil, { target, pattern }
 
@@ -40,7 +40,7 @@ say:set("assertion.match.negative", "Expected '%s' to not match '%s'")
 assert:register("assertion", "match", match, "assertion.match.positive", "assertion.match.negative")
 
 -- raises assertion
-raises = (state, args) ->
+raises = (_, args) ->
   pattern, f = table.unpack(args)
   error('Not a function', 2) if type(f) != 'function'
   status, raised_error = pcall(f)

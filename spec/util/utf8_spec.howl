@@ -92,48 +92,48 @@ describe 'utf8', ->
       return it('performance', ->
         valid = string.rep('abcdefghijklmnopqrstuvxyzABCDEFGHIJKLMNOPQRSTUVXYZ', 1000)
 
-        for i = 1, 100
+        for _ = 1, 100
           C.g_utf8_validate(valid, #valid, nil)
 
         time 'g_utf8_validate', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             C.g_utf8_validate(valid, #valid, nil)
 
-        for i = 1, 100
+        for _ = 1, 100
           is_valid(valid)
 
         time 'own is_valid', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             is_valid(valid)
 
-        for i = 1, 100
+        for _ = 1, 100
           glib_make_valid(valid)
 
         time 'g_utf8_make_valid CLEAN', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             ptr = C.g_utf8_make_valid(valid, #valid)
             C.g_free(ptr)
 
-        for i = 1, 100
+        for _ = 1, 100
           clean(valid)
 
         time 'own clean CLEAN', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             clean(valid)
 
         broken = string.rep('ab⏱🌨\xc3\x24hiåäömn\xe1\x80\x24opq\xf0\x24', 1000)
-        for i = 1, 100
+        for _ = 1, 100
           glib_make_valid(broken)
 
         time 'g_utf8_make_valid BROKEN', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             ptr = C.g_utf8_make_valid(broken, #broken)
             C.g_free(ptr)
 
-        for i = 1, 100
+        for _ = 1, 100
           clean(broken)
 
         time 'own clean BROKEN', ->
-          for i = 1, 1000
+          for _ = 1, 1000
             clean(broken)
       )

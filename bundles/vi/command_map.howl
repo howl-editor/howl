@@ -10,7 +10,7 @@ to_insert = (editor) ->
   state.change_mode(editor, 'insert')
   state.record(editor, ->)
 
-replace_char = (event, source, translations, editor) ->
+replace_char = (event, _, _, editor) ->
   if event.character
     return apply(editor, (ed) ->
       with ed.cursor
@@ -51,7 +51,7 @@ map = {
   }, __index: base_map.__meta)
 
   editor: setmetatable({
-    escape: (editor) ->
+    escape: ->
       state.reset()
 
     a: (editor) ->
@@ -128,7 +128,7 @@ map = {
 
     P: (editor) -> apply(editor, (ed) -> ed:paste())
 
-    r: (editor) -> bindings.capture(replace_char)
+    r: -> bindings.capture(replace_char)
 
     u: (editor) -> state.execute(editor.undo, editor)
     ctrl_r: (editor) -> state.execute(editor.redo, editor)

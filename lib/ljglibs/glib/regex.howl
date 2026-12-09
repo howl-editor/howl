@@ -138,7 +138,7 @@ core.define 'GRegex', {
     __plain_constructor: true
   }
 
-}, (def, pattern, compile_options = 0, match_options = 0) ->
+}, (_, pattern, compile_options = 0, match_options = 0) ->
   err = ffi.new('GError *[1]')
   if compile_options != 0
     compile_options = parse_flags('G_REGEX_', compile_options)

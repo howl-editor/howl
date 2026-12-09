@@ -85,7 +85,6 @@ return interact.register {
       buffer: opts.buffer
       prompt: opts.prompt
       title: opts.title
-      search: search
       replace: opts.replace
       preview_lines: opts.lines or opts.buffer.lines
       preview_selected_line: opts.selected_line

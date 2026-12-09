@@ -74,7 +74,7 @@ create_casting_handler = (instance, signal_info, handler) ->
 
     handler(unpack(args, 1, args.n))
 
-create_casting_handler_for_lua_ref = (lua_ref, instance, signal_info, handler) ->
+create_casting_handler_for_lua_ref = (_, instance, signal_info, handler) ->
   (...) ->
     args = pack(...)
     args[2] = instance.__cast(args[2])

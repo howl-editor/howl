@@ -205,7 +205,7 @@ class CommandConsole
     if not spaces or spaces.is_empty
       return {name: 'command', completions: @commands, match_text: word, columns: @completion_columns}
 
-  select: (text, item, completion_opts) =>
+  select: (_, item) =>
     @run(item.cmd_text)
 
   parse: (text) =>

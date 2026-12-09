@@ -37,7 +37,7 @@ OutputStream = core.define('GOutputStream < GObject', {
 
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_output_stream_write_finish, @, res)
       if not status
@@ -51,7 +51,7 @@ OutputStream = core.define('GOutputStream < GObject', {
   close_async: (callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_output_stream_close_finish, @, res)
       if not status
@@ -65,7 +65,7 @@ OutputStream = core.define('GOutputStream < GObject', {
   flush_async: (callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       print("async flush handler")
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_output_stream_flush_finish, @, res)

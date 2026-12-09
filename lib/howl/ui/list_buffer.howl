@@ -21,7 +21,7 @@ ListMode = {
     edge_column: 0
   }
 
-  on_cursor_changed: (editor, cursor) =>
+  on_cursor_changed: (editor) =>
     list = editor.buffer.list
     list.selection = list:item_at(editor.cursor.pos)
 
@@ -58,7 +58,7 @@ class ListBuffer extends ActionBuffer
     @list:draw()
     @read_only = true
 
-  choose: (editor) =>
+  choose: =>
     if @opts.on_submit
       sel = @list.selection
       if sel
@@ -134,7 +134,7 @@ class ListBuffer extends ActionBuffer
     @preview or= Preview(only_previews: true)
     @preview:get_buffer(file, item.line_nr)
 
-  _on_selection_change: (item) =>
+  _on_selection_change: =>
     @show_preview() if @_preview
 
 howl.mode.register {

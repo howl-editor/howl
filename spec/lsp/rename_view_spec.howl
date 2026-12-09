@@ -95,7 +95,7 @@ describe 'lsp.rename_view', ->
     it 'previews the selected row, highlighting its places', ->
       local previewed, highlighted
       app.editor.preview = (b) => previewed = b
-      read (command_line) ->
+      read ->
         highlighted = [p for p = 1, buffer.length if highlight.at_pos(buffer, p)[1] == 'search']
       assert.equals buffer, previewed
       assert.same { 4, 5, 6, 10, 11, 12 }, highlighted

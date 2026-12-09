@@ -166,7 +166,6 @@
 
         ctrl_tab:          'view-right-wraparound'
         ctrl_shift_tab:    'view-left-wraparound'
-        ctrl_meta_d:       'show-doc-at-cursor'
 
         ctrl_shift_s:      'buffer-structure'
         ctrl_q:            'editor-reflow-paragraph'

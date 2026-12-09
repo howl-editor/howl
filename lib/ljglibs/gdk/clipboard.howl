@@ -22,7 +22,7 @@ return core.define('GdkClipboard < GObject', {
   read_text_async: (callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       callback(res)
 

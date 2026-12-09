@@ -48,7 +48,7 @@ InputStream = core.define('GInputStream < GObject', {
 
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_input_stream_read_finish, @, res)
       if not status
@@ -64,7 +64,7 @@ InputStream = core.define('GInputStream < GObject', {
   close_async: (callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_input_stream_close_finish, @, res)
       if not status

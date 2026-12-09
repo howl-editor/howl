@@ -37,4 +37,4 @@ return core.define('GtkSnapshot < GObject', {
     node = C.gtk_snapshot_to_node(@)
     node != nil and ffi.gc(node, C.gsk_render_node_unref) or nil
 
-}, (spec) -> gc_ptr(C.gtk_snapshot_new()))
+}, -> gc_ptr(C.gtk_snapshot_new()))

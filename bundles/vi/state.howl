@@ -4,7 +4,6 @@
 {:bindings} = howl
 {:pairs, :callable, :pcall, :error} = _G
 
-_G = _G
 state = {}
 
 local maps, last_op

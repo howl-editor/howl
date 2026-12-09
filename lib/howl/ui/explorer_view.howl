@@ -250,7 +250,7 @@ class ExplorerView
 
     ctrl_r: => @_refresh()
 
-    on_unhandled: (event, source, translations, self) ->
+    on_unhandled: (_, _, translations, self) ->
       level = @levels[#@levels]
       explorer = level.item
       return unless explorer and level.view.fire_action

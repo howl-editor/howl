@@ -529,7 +529,7 @@ describe 'Buffer', ->
             mockfile = {}
             setmetatable(mockfile, {
               __index: file
-              __newindex: (_, key, value) ->
+              __newindex: (_, key) ->
                 assert(key != 'contents', 'mock to test backup_files')
                 return file[key]
             })

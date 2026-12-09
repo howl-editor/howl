@@ -151,7 +151,7 @@ describe 'bindings', ->
 
       it 'continues processing keymaps unless aborted', ->
         keymap = {A: spy.new(-> true)}
-        with_signal_handler 'key-press', false, (handler) ->
+        with_signal_handler 'key-press', false, ->
           pcall(bindings.process, { character: 'A', key_name: 'A', key_code: 65 }, 'editor', { keymap })
           assert.spy(keymap.A).was_called()
 

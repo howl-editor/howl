@@ -133,6 +133,41 @@ local function compile(args)
   end
 end
 
+-- Lints a Howlscript file with Howlscript's own linter, writing what it finds to
+-- stderr. Returns true when the file compiles and has no warnings. The globals it
+-- allows are the ones lint_config.moon whitelists for moonpick, for the same paths,
+-- and a spec also gets busted's.
+local function lint_howl(path, moonpick, lint_config)
+  local fh, read_err = io.open(path, 'rb')
+  if not fh then
+    io.stderr:write(path .. ": " .. tostring(read_err) .. "\n\n")
+    return false
+  end
+  local source = fh:read('*a')
+  fh:close()
+
+  local opts = moonpick.config.load_config_from(lint_config, path)
+  local presets = { 'lua' }
+  if path:find('spec') then presets[2] = 'busted' end
+
+  local warnings, err = require('howlscript').lint(source, {
+    chunkname = '@' .. path,
+    globals = opts.whitelist_globals,
+    presets = presets,
+  })
+  if not warnings then
+    io.stderr:write(err .. "\n\n")
+    return false
+  end
+  if #warnings == 0 then return true end
+
+  for _, w in ipairs(warnings) do
+    io.stderr:write(string.format("%s:%d:%d: %s\n", path, w.line, w.col, w.message))
+  end
+  io.stderr:write("\n")
+  return false
+end
+
 local function lint(args)
   local root = howl.io.File(app_root)
   local lint_config = root:join('lint_config.moon').path
@@ -166,12 +201,7 @@ local function lint(args)
   for i = 1, #paths do
     local path = paths[i]
     if path:match('%.howl$') then
-      -- there's no Howlscript linter yet, so only check that it compiles
-      local f, err = loadfile(path)
-      if not f then
-        io.stderr:write(err .. "\n\n")
-        errors = errors + 1
-      end
+      if not lint_howl(path, moonpick, lint_config) then errors = errors + 1 end
     else
       local res, err = moonpick.lint_file(path, {lint_config = lint_config})
       if res and #res > 0 then

@@ -50,7 +50,7 @@ describe 'SearchView', ->
     error_message = '<not-set>'
     command_line.notification.error = spy.new((self, msg) -> error_message = msg)
     command_line.notification.info = spy.new((self, msg) -> info_message = msg)
-    command_line.notification.clear = spy.new((self, msg) ->
+    command_line.notification.clear = spy.new(->
       info_message = ''
       error_message = ''
     )

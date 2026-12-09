@@ -45,7 +45,7 @@ make_project_lister = (project) ->
   table.sort(project_paths, (a, b) -> a < b)
   local root_paths
   return {
-    list: (dir, opts={}) ->
+    list: (_, opts={}) ->
       -- ignore opts.files_only as project paths never contains dirs anyway
       if opts.subtree
         return project_paths, {partial: false}
@@ -54,7 +54,7 @@ make_project_lister = (project) ->
           root_paths = [path for path in *project_paths if not path:find(File.separator)]
         return root_paths, {partial: false}
 
-    find_hidden: (dir, sub_path) ->
+    find_hidden: ->
       -- no hidden files in project
 
     can_create: (dir, sub_path) ->

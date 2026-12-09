@@ -31,7 +31,7 @@ nrepl_complete = (buffer, prefix) ->
   {}
 
 class NReplCompleter
-  new: (buffer, context) =>
+  new: (buffer) =>
     @buffer = buffer
     @matcher = Matcher(nrepl_complete(buffer, ''))
 

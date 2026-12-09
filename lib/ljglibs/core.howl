@@ -53,7 +53,7 @@ dispatch = (def, base, o, k, v, instance_cast) ->
     def_v = rawget(def, k)
     if def_v
       if instance_cast and type(def_v) == 'function'
-        return (instance, ...) -> def_v(o, ...)
+        return (_, ...) -> def_v(o, ...)
       return def_v
 
   if base
@@ -67,7 +67,7 @@ set_constants = (def) ->
       def[c] = C[full]
       def[full] = C[full]
 
-setup_signals = (def, gtype, instance_cast) ->
+setup_signals = (def) ->
   def['connect_for'] = (g_instance, lua_ref, signal_name, handler, ...) ->
     signal.connect_for(lua_ref, g_instance, signal_name, handler, ...)
 
@@ -148,7 +148,7 @@ construct = (spec, auto_properties, constructor, ...) ->
 
   auto_loading: (name, def) ->
     set_constants(def)
-    setmetatable(def, __index: (t, k) -> auto_require(name, k))
+    setmetatable(def, __index: (_, k) -> auto_require(name, k))
 
   bit_flags: (def, prefix = '', value) ->
     setmetatable { :value, :def }, __index: (t, k) ->

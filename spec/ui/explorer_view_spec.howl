@@ -107,7 +107,7 @@ describe 'ExplorerView', ->
 
       it 'displays the content returned by the preview method of the currently selected item', ->
         previewed_text = '<no-preview-set>'
-        app.editor.preview = spy.new((e, buf) -> previewed_text = buf.text)
+        app.editor.preview = spy.new((_, buf) -> previewed_text = buf.text)
         b = Buffer()
         b.text = 'buf-text'
         items = {
@@ -139,8 +139,8 @@ describe 'ExplorerView', ->
 
       it 'cancels preview when no item is selected', ->
         previewed_text = '<no-preview-set>'
-        app.editor.preview = spy.new((e, buf) -> previewed_text = buf.text)
-        app.editor.cancel_preview = spy.new((e, buf) -> previewed_text = '<preview-cancelled>')
+        app.editor.preview = spy.new((_, buf) -> previewed_text = buf.text)
+        app.editor.cancel_preview = spy.new(-> previewed_text = '<preview-cancelled>')
         b = Buffer()
         b.text = 'buf-text'
         items = {
@@ -154,7 +154,7 @@ describe 'ExplorerView', ->
 
       it 'shows a popup sized for the popup text of a chunk preview', ->
         local shown
-        app.editor.show_popup = spy.new((e, popup) -> shown = popup)
+        app.editor.show_popup = spy.new((_, popup) -> shown = popup)
         b = Buffer()
         b.text = 'buf-text'
         items = {
@@ -409,7 +409,7 @@ describe 'ExplorerView', ->
       command_line.finish = spy.new((_, result) -> finish_result = result)
 
       previewed_text = '<no-preview-set>'
-      app.editor.preview = spy.new((e, buf) -> previewed_text = buf.text)
+      app.editor.preview = spy.new((_, buf) -> previewed_text = buf.text)
 
       explorer.get_value = -> '100'
       explorer.set_value = spy.new(->)

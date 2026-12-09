@@ -120,7 +120,7 @@ clean_crumbs_tail = ->
 prune_crumbs_according_to_limit = ->
   limit = config.breadcrumb_limit
   nr_to_remove = min(max(#crumbs - limit, 0), location)
-  for i = 1, nr_to_remove
+  for _ = 1, nr_to_remove
     remove(crumbs, 1)
 
   location -= nr_to_remove

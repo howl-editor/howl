@@ -148,7 +148,7 @@ class View
       on_undo: (_, b, args) -> self:_on_buffer_undo(b, args)
       on_redo: (_, b, args) -> self:_on_buffer_redo(b, args)
       on_markers_changed: (_, b, args) -> self:_on_buffer_markers_changed(b, args)
-      last_viewable_line: (_, b) ->
+      last_viewable_line: ->
         last = @last_visible_line
         if @height
           last = max(last, @height / @default_line_height)
@@ -706,9 +706,9 @@ class View
     update_block(start_dline.width == prev_block_width)
     @_sync_scrollbars()
 
-  _on_im_commit: (ctx, s) => @insert(ffi_string(s), allow_coalescing: true)
+  _on_im_commit: (_, s) => @insert(ffi_string(s), allow_coalescing: true)
 
-  _on_im_preedit_start: (ctx, s) =>
+  _on_im_preedit_start: =>
     @in_preedit = true
     notify(@, 'on_preedit_start')
 
@@ -802,21 +802,21 @@ class View
       if not @buffer:get_line(@last_visible_line + 1)
         @last_visible_line = @buffer.nr_lines
 
-  _on_buffer_markers_changed: (buffer, args) =>
+  _on_buffer_markers_changed: (_, args) =>
     @refresh_display {
       from_offset: args.start_offset,
       to_offset: args.end_offset,
       update: true
     }
 
-  _on_buffer_undo: (buffer, revision) =>
+  _on_buffer_undo: (_, revision) =>
     pos = revision.meta.cursor_before or revision.offset
     @cursor.pos = pos
     {:selection_anchor, :selection_end_pos} = revision.meta
     if selection_anchor
       return @selection:set(selection_anchor, selection_end_pos)
 
-  _on_buffer_redo: (buffer, revision) =>
+  _on_buffer_redo: (_, revision) =>
     pos = revision.meta.cursor_after or revision.offset
     @cursor.pos = pos
 
@@ -830,7 +830,7 @@ class View
     @cursor.active = false
     notify(@, 'on_focus_out')
 
-  _on_key_pressed: (_, keyval, keycode, state) =>
+  _on_key_pressed: (_, keyval, _, state) =>
     e = @key_controller:get_current_event()
     if @in_preedit
       @im_context:filter_keypress(e)
@@ -935,7 +935,7 @@ class View
     @_sync_scrollbars()
     notify(@, 'on_resized')
 
-  _on_config_changed: (option, val, old_val) =>
+  _on_config_changed: (option, val) =>
     if option == 'view_show_inactive_cursor'
       @cursor.show_when_inactive = val
 

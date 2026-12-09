@@ -13,7 +13,7 @@ lint_config_in_dir = (dir) ->
     config = dir:join(p)
     return config if config.exists
 
-get_config = (buffer, file) ->
+get_config = (_, file) ->
   if file
     dir = file.is_directory and file or file.parent
     while dir

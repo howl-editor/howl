@@ -39,7 +39,7 @@ read_subtree = (d, opts={}) ->
   paths_found = 0
   cancel = false
 
-  on_enter = (p, paths) ->
+  on_enter = (_, paths) ->
     paths_found = #paths
     return 'break' if cancel
 
@@ -186,7 +186,7 @@ class DirectoryExplorer
 
     error("invalid path: #{path}") unless file
 
-    under_root = (f) ->
+    under_root = ->
       if opts.root
         return (opts.root == file or file:relative_to_parent(opts.root))
       true
@@ -335,7 +335,7 @@ class DirectoryExplorer
   actions: => {
     toggle_subtree: {
       keystrokes: {'ctrl_s'}
-      handler: (item) =>
+      handler: =>
         @show_subtree = not @show_subtree
     }
   }

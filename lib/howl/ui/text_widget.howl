@@ -48,7 +48,7 @@ class TextWidget
     return math.floor(@view_gobject.allocated_width / dimensions.width)
 
   get height: => @_height
-  set height: (val) => error("Don't set height, set `visible_rows`")
+  set height: => error("Don't set height, set `visible_rows`")
 
   get visible_rows: => @_visible_rows
   set visible_rows: (nr) =>

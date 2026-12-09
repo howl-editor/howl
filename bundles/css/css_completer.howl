@@ -35,7 +35,7 @@ complete = (context) =>
     candidates = def and [k for k in pairs(def.values)]
     return authoritive(Matcher(candidates)(context.word_prefix)) if candidates
 
-finish_completion = (completion, context) ->
+finish_completion = (_, context) ->
   if css_context(context) == 'selector'
     context.buffer:insert(': ', context.pos)
     return context.pos + 2

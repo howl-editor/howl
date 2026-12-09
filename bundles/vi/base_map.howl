@@ -15,19 +15,19 @@ with config
 
 cursor_home = (editor) -> apply(editor, (ed) -> ed.cursor:home())
 
-forward_to_char = (event, source, translations, editor) ->
+forward_to_char = (event, _, _, editor) ->
   if event.character
     return apply(editor, (ed) -> ed:forward_to_match(event.character))
   else
     return false
 
-back_to_char = (event, source, translations, editor) ->
+back_to_char = (event, _, _, editor) ->
   if event.character
     return apply(editor, (ed) -> ed:backward_to_match(event.character))
   else
     return false
 
-forward_till_char = (event, source, translations, editor) ->
+forward_till_char = (event, _, _, editor) ->
   if event.character
     return apply(editor, (ed) ->
       current_pos = ed.cursor.pos
@@ -38,7 +38,7 @@ forward_till_char = (event, source, translations, editor) ->
   else
     return false
 
-back_till_char = (event, source, translations, editor) ->
+back_till_char = (event, _, _, editor) ->
   if event.character
     return apply(editor, (ed) ->
       current_pos = ed.cursor.pos
@@ -129,10 +129,10 @@ map = {
       ed.cursor.line = ed.line_at_bottom
     )
 
-    f: (editor) -> bindings.capture(forward_to_char)
-    F: (editor) -> bindings.capture(back_to_char)
-    t: (editor) -> bindings.capture(forward_till_char)
-    T: (editor) -> bindings.capture(back_till_char)
+    f: -> bindings.capture(forward_to_char)
+    F: -> bindings.capture(back_to_char)
+    t: -> bindings.capture(forward_till_char)
+    T: -> bindings.capture(back_till_char)
     '/': 'buffer-search-forward'
     '?': 'buffer-search-backward'
     n: 'buffer-repeat-search' -- repeat search in same direction
@@ -168,7 +168,7 @@ map = {
     )
   }
 
-  on_unhandled: (event, source, translations) ->
+  on_unhandled: (event) ->
     char = event.character
     modifiers = event.control or event.alt
     if char and not modifiers

@@ -64,7 +64,7 @@ describe 'signal', ->
       box = Gtk.Box.new()
       lua_ref = {}
       called_instance = nil
-      handler = spy.new((_lua_ref, signal_box) -> called_instance = signal_box)
+      handler = spy.new((_, signal_box) -> called_instance = signal_box)
       signal.connect_for(lua_ref, box, 'hide', handler)
       ffi.cast('GtkWidget *', box):hide()
       assert.spy(handler).was_called(1)

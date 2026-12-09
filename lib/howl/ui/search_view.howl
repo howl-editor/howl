@@ -106,7 +106,7 @@ class BufferSearcher
       @partial = false
       return
 
-    search = (query) ->
+    search = ->
       -- handle nil, tables and iterators uniformly
       r = self.search(query_pattern)
 
@@ -234,7 +234,7 @@ class BufferSearcher
     @replacement_start_pos = all_replacements_start
     @replacement_end_pos = all_replacements_end
 
-  toggle_replacement: (buffer, marker) =>
+  toggle_replacement: (_, marker) =>
     search_match = @search_matches[marker.id]
     search_match.exclude = not search_match.exclude
     @update_replacement_preview_buffer(@query_replacement)
@@ -313,7 +313,7 @@ class BufferSearcher
     rows, @partial
 
   set_status: (message) => @status_message = message
-  get_status: (message) => @status_message
+  get_status: => @status_message
 
   yield: =>
     if self.on_yield

@@ -519,7 +519,7 @@ describe 'Buffer', ->
         text = rand_text(math.random(0, 2500))
         b = Buffer(text)
 
-        for _step = 1, 100
+        for _ = 1, 100
           starts = char_starts(text)
           len = #starts
           starts[len + 1] = #text
@@ -608,9 +608,9 @@ describe 'Buffer', ->
       b:delete(1, 1)
 
       listener = {
-        on_inserted: (_, buffer, args) ->
+        on_inserted: (_, _, args) ->
           append(flags, args.part_of_revision or 'fail')
-        on_deleted: (_, buffer, args) ->
+        on_deleted: (_, _, args) ->
           append(flags, args.part_of_revision or 'fail')
       }
       b:add_listener(listener)
@@ -774,7 +774,7 @@ describe 'Buffer', ->
     it 'collapses marker notification into one notification', ->
       buffer.text = '123456789'
       markers = buffer.markers
-      buffer:change 1, 9, (b) ->
+      buffer:change 1, 9, ->
         markers:add { {name: 'first', start_offset: 2, end_offset: 4} }
         markers:add { {name: 'second', start_offset: 6, end_offset: 8} }
 
@@ -928,9 +928,9 @@ describe 'Buffer', ->
 
       flags = {}
       listener = {
-        on_inserted: (_, buffer, args) ->
+        on_inserted: (_, _, args) ->
           append(flags, args.part_of_revision or 'fail')
-        on_deleted: (_, buffer, args) ->
+        on_deleted: (_, _, args) ->
           append(flags, args.part_of_revision or 'fail')
       }
       b:add_listener(listener)

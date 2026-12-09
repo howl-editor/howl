@@ -516,7 +516,7 @@ class Application
   _on_window_destroyed: (destroy_window) =>
     @windows = [w for w in *@windows if w:to_gobject() != destroy_window]
 
-  _on_activate: (app) =>
+  _on_activate: =>
     @_load()
 
   _on_command_line: (app, command_line) =>
@@ -535,7 +535,7 @@ class Application
 
     false
 
-  _on_mode_registered: (args) =>
+  _on_mode_registered: =>
     -- check if any buffers with default_mode could use this new mode
     default_mode = mode.by_name('default')
     for buffer in *@_buffers

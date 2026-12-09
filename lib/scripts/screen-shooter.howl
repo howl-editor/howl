@@ -341,7 +341,7 @@ screenshots = {
 
 }
 
-take_snapshots = (theme_name, to_dir, only) ->
+take_snapshots = (_, to_dir, only) ->
   for _, def in ipairs(screenshots)
     if only and only != def.name
       continue

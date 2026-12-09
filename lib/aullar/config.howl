@@ -192,7 +192,7 @@ return setmetatable({
     proxy
 
 }, {
-  __index: (t, k) -> get_value(k, values, defs)
+  __index: (_, k) -> get_value(k, values, defs)
   __newindex: (t, k, v) ->
     new_v, old_v = set_value(t, k, v, values, defs, listeners)
     return if new_v == old_v

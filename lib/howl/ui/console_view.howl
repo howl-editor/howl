@@ -12,7 +12,7 @@ class ConsoleView
     @command_line = command_line
     @list = List(nil, {
       never_shrink: true,
-      on_selection_change: (selection) ->
+      on_selection_change: ->
     })
     @list_widget = ListWidget(@list)
     if opts.max_height

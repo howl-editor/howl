@@ -357,6 +357,10 @@ config = {
 - A key needs a space after its colon. `{a:b}` is a method call without arguments,
   which is an error, so write `{a: b}`.
 - A nested table needs its braces too: `{a: {b: 1}}`, not `{a: b: 1}`.
+- A key given twice is an error, as the later value would replace the earlier one.
+  That covers keys written as a name or a quoted string, so `a: 1` and `'a': 2` are
+  the same key. Other keys, like `[k]` or a string with an interpolation, only have
+  their value when the code runs, so they aren't checked.
 
 The only place a table can leave out its braces is in the trailing named arguments of
 a call (see [Calls](#calls)). A `[` that starts a value always starts a list
@@ -365,6 +369,7 @@ comprehension (see [Comprehensions](#comprehensions)), so `[1]` is an error.
 ```howl
 t = {a:b}       -- error: method reference without a call; ... or add a space after ':' for a key
 t = [1]         -- error: expected 'for' in a list comprehension; table literals use {}
+t = {a: 1, 'a': 2}  -- error: 'a' is already given on line ... of this table
 ```
 
 ## Assignment and scope
@@ -608,7 +613,15 @@ log = (fmt, ...) -> print(fmt:format(...))
 noop = ->
 ```
 
-- **Arrows:** `->` makes a function. `=>` makes a method, which takes `self` first.
+- **Arrows:** `->` makes a function. `=>` makes a method, which takes `self` first,
+  so a `self` among its parameters is an error. A `->` function can take `self` as an
+  ordinary parameter:
+
+  ```howl
+  obj = {n: 1, add: (self, x) -> self.n + x}
+  obj:add(2)                                  -- 3
+  f = (self, x) => x                          -- error: '=>' already takes self; drop the self parameter, or use '->'
+  ```
 - **Body:** a statement on the same line, or an indented block. A function without
   either is empty.
 - **Parameters:** names, optionally followed by `...`, which must be last.
@@ -784,7 +797,8 @@ settings.define(name: 'tab_width', default: 4, :scope)
 The last call is `settings.define({name = 'tab_width', default = 4, scope = scope})`
 in Lua. Positional arguments come first, so `f(a, b, key: 1)` is `f(a, b, {key = 1})`,
 and a positional argument can't follow the named ones. A nested table needs its
-braces: `events.register('saved', parameters: {path: 'The path saved'})`.
+braces: `events.register('saved', parameters: {path: 'The path saved'})`. As in a
+table, a key can't be given twice.
 
 The function receives them as one table:
 
@@ -792,6 +806,7 @@ The function receives them as one table:
 area = (size) -> size.width * size.height
 area(width: 3, height: 4)       -- 12
 area(width: 3, 4)               -- error: positional arguments must come before the named ones
+area(width: 3, width: 4)        -- error: 'width' is already given on line ... of these named arguments
 ```
 
 ### Calls without parentheses
@@ -1208,7 +1223,9 @@ print(BackPack.count)        -- 1
   `:name` is short for `name: name`. A member is shared by all the instances, which
   read it from the class until they set a field of that name, so a table member is
   one table for all of them: give each instance its own in `new`. `@name: value`
-  sets a class variable, such as a class method.
+  sets a class variable, such as a class method. A member or class variable given
+  twice in a class is an error, as in a table, while a member and a class variable
+  can share a name.
 - **Properties:** `get name: value` and `set name: value` give the getter and the
   setter of a property (see [Properties](#properties)).
 - **Metamethods:** `meta {...}` gives the metamethods of the instances (see

@@ -37,7 +37,7 @@ core.define 'PangoTabArray', {
       alignment: tonumber(t_align[0]), location: tonumber(location[0])
     }
 
-}, (t, size, size_in_pixels, initial = nil) ->
+}, (_, size, size_in_pixels, initial = nil) ->
   tab_array = ffi_gc(C.pango_tab_array_new(size, size_in_pixels), C.pango_tab_array_free)
 
   if initial

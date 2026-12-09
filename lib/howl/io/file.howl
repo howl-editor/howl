@@ -263,7 +263,7 @@ class File
       get_children = (dir) ->
         handle = park('enumerate-children-async')
 
-        dir:enumerate_children_async 'standard::name,standard::type', nil, nil, (status, ret, err_code) ->
+        dir:enumerate_children_async 'standard::name,standard::type', nil, nil, (status, ret) ->
           if status
             return resume(handle, ret)
           else

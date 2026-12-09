@@ -57,7 +57,7 @@ core.define 'GSubprocess < GObject', {
   wait_async: (callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       callback(ffi_cast('GAsyncResult *', res))
 
@@ -96,7 +96,7 @@ core.define 'GSubprocess < GObject', {
   _communicate_async: (f, finish_f, opts = {}, callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       res = ffi_cast('GAsyncResult *', res)
       out_pointers = ffi.new('GBytes *[2]')

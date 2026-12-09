@@ -58,7 +58,7 @@ apply_global_variable = (name, value) ->
   name = aullar_config_vars[name] or name
   aullar_config[name] = value
 
-apply_variable = (name, _v, is_local) ->
+apply_variable = (name) ->
   -- print "apply #{name}, is_local: #{is_local}"
   for e in *editors()
     e:refresh_variable(name)
@@ -802,7 +802,7 @@ class Editor
       _editors[i] = nil if e == self
     signal.emit('editor-released', editor: self)
 
-  _on_key_press: (view, event) =>
+  _on_key_press: (_, event) =>
     -- print "editor keypress"
     @remove_popup() if event.key_name == 'escape'
 
@@ -824,7 +824,7 @@ class Editor
     maps = { @buffer.keymap, @mode_at_cursor and @mode_at_cursor.keymap }
     return true if bindings.process(event, 'editor', maps, self)
 
-  _on_button_press: (view, event) =>
+  _on_button_press: (_, event) =>
     @remove_popup()
     return false if event.button == 3
 
@@ -852,10 +852,10 @@ class Editor
         @insert(text)
         clipboard.primary.text = text
 
-  _on_button_release: (view, event) =>
+  _on_button_release: =>
     @drag_press_nr_presses = nil
 
-  _on_motion_event: (view, event) =>
+  _on_motion_event: (_, event) =>
     if @drag_press_nr_presses == 2 or @drag_press_nr_presses == 3
       pos = @_pos_from_coordinates(event.x, event.y)
       if pos
@@ -958,13 +958,13 @@ class Editor
 
     coordinates
 
-  _on_focus: (args) =>
+  _on_focus: =>
     howl.app.editor = self
     @has_focus = true
     signal.emit('editor-focused', editor: self)
     false
 
-  _on_focus_lost: (args) =>
+  _on_focus_lost: =>
     @has_focus = false
     @remove_popup()
     signal.emit('editor-defocused', editor: self)

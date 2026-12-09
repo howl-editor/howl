@@ -181,7 +181,7 @@ command.register {
   name: 'vc-diff',
   description: 'Show a diff against the VC for the current project'
   handler: ->
-    with_vc (vc, buffer, project) ->
+    with_vc (vc, _, project) ->
       diff = vc:diff()
       if diff
         return show_diff_buffer("[#{vc.name}]: #{vc.root}", diff)

@@ -19,7 +19,7 @@ describe 'CurrentLineMarker', ->
       save: =>
       restore: =>
       fill: =>
-      rectangle: (x, y, width) => table.insert(drawn.rectangles, { :x, :width })
+      rectangle: (x, _, width) => table.insert(drawn.rectangles, { :x, :width })
       set_source_rgb: (r, g, b) => drawn.color = { r, g, b }
       set_source_rgba: (r, g, b) => drawn.color = { r, g, b }
     }

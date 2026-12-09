@@ -369,13 +369,13 @@ signal.connect 'preview-opened', (args) ->
 signal.connect 'preview-closed', (args) ->
   update_inspections_display(args.editor)
 
-signal.connect 'cursor-changed', (args) ->
+signal.connect 'cursor-changed', ->
   last_display_position = nil
 
-signal.connect 'editor-defocused', (args) ->
+signal.connect 'editor-defocused', ->
   last_display_position = nil
 
-signal.connect 'app-ready', (args) ->
+signal.connect 'app-ready', ->
   timer.on_idle(0.5, on_idle)
   timer.on_idle((config.display_inspections_delay / 1000), display_inspections)
 

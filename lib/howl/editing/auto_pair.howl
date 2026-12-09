@@ -20,7 +20,7 @@ start_character = (character, auto_pairs) ->
     return start_c if character == end_c
   nil
 
-handle_backspace = (event, editor, auto_pairs) ->
+handle_backspace = (_, editor, auto_pairs) ->
   return false unless editor.selection.empty
   context = editor.current_context
   prev_char = context.prev_char

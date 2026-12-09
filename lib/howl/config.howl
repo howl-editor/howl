@@ -546,8 +546,8 @@ config = {
 
 -- Allow getting and setting config values directly on this module.
 return setmetatable(config, {
-  __index: (t, k) -> rawget(config, k) or get(k)
-  __newindex: (t, k, v) ->
+  __index: (_, k) -> rawget(config, k) or get(k)
+  __newindex: (_, k, v) ->
     if rawget(config, k)
       config[k] = v
     else

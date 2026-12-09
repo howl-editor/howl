@@ -152,7 +152,7 @@ command.register {
         match = table.pack(regex:find(text, start))
         captures = [match[idx + 2] for idx = 1, (regex.capture_count or 0)]
         match[1], match[2], captures
-      replace: (chunk, match_info, query, replacement) ->
+      replace: (chunk, match_info, _, replacement) ->
         captures = match_info
         result = replacement:gsub('(\\%d+)', (ref) ->
           ref_idx = tonumber(ref:sub(2))
@@ -424,7 +424,7 @@ command.register {
 command.register {
   name: 'editor-replace-exec'
   description: 'Replace selection with output of selection fed into external command'
-  input: (opts) ->
+  input: ->
     chunk = app.editor.active_chunk
     result = howl.interact.get_external_command()
     return unless result

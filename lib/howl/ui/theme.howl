@@ -19,7 +19,7 @@ aullar_styles = require('aullar.styles')
 local loading_css
 
 css_provider = Gtk.CssProvider()
-css_provider:connect 'parsing_error', (provider, section, err)->
+css_provider:connect 'parsing_error', (_, section, err)->
   err = cast('GError *', err)
   section = cast('GtkCssSection *', section)
   err_s = ffi_string(err.message)
@@ -492,13 +492,13 @@ with config
 config.watch 'theme', (_, name) ->
   set_theme(name)
 
-config.watch 'font', (name, value) ->
+config.watch 'font', ->
   apply_theme() if current_theme
 
-config.watch 'font_size', (name, value) ->
+config.watch 'font_size', ->
   apply_theme() if current_theme
 
-config.watch 'theme_opacity', (name, value) ->
+config.watch 'theme_opacity', ->
   apply_theme() if current_theme
 
 signal.register('theme-changed', {

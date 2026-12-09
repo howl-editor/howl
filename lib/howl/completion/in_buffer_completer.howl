@@ -69,7 +69,7 @@ close_chunk = (context) ->
 
   buffer:chunk(start_pos, end_pos)
 
-near_tokens = (context, conf) ->
+near_tokens = (context) ->
   part = context.word_prefix
   cur_word = context.word.text
   chunk = close_chunk(context)
@@ -106,7 +106,7 @@ near_tokens = (context, conf) ->
 class InBufferCompleter
   new: (buffer, context) =>
     config = buffer:config_at(context.pos)
-    @near_tokens = near_tokens(context, config)
+    @near_tokens = near_tokens(context)
     @matcher = Matcher(load(buffer, config))
     @limit = config.completion_max_shown
 

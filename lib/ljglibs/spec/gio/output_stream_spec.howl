@@ -25,7 +25,7 @@ describe 'OutputStream', ->
 
   describe 'write_async(data, count, handler)', ->
     it 'invokes the handler with the status and the number of bytes written', (done) ->
-      with_stream (p, stream) ->
+      with_stream (_, stream) ->
         stream:write_async('foobar', nil, async((status, written) ->
           assert.is_true status
           assert.equals 'number', type(written)
@@ -33,7 +33,7 @@ describe 'OutputStream', ->
         ))
 
     it 'handles being invoked with a zero byte count', (done) ->
-      with_stream (p, stream) ->
+      with_stream (_, stream) ->
         stream:write_async('', 0, async((status, written) ->
           assert.is_true status
           assert.equals 'number', type(written)
@@ -43,7 +43,7 @@ describe 'OutputStream', ->
 
   describe 'close_async(handler)', ->
     it 'invokes the handler with the status and any eventual error message', (done) ->
-      with_stream (p, stream) ->
+      with_stream (_, stream) ->
         stream:close_async(async((status, err) ->
           assert.is_true status
           assert.is_nil err
@@ -52,7 +52,7 @@ describe 'OutputStream', ->
 
   describe '.is_closed', ->
     it 'is true when the stream is closed and false otherwise', ->
-      with_stream (p, stream) ->
+      with_stream (_, stream) ->
         assert.is_false stream.is_closed
         stream:close()
         assert.is_true stream.is_closed

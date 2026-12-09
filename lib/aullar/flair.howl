@@ -149,7 +149,7 @@ draw_ops = {
 
     cr:stroke()
 
-  pipe: (flair, x, y, width, height, cr) ->
+  pipe: (flair, x, y, _, height, cr) ->
     if flair.foreground
       line_width = flair._line_width
       set_source_from_color(cr, 'foreground', flair)

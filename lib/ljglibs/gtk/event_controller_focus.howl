@@ -12,4 +12,4 @@ return core.define('GtkEventControllerFocus < GtkEventController', {
       is_focus: 'gboolean'
     }
 
-}, (t) -> C.gtk_event_controller_focus_new())
+}, -> C.gtk_event_controller_focus_new())

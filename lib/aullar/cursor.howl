@@ -21,7 +21,6 @@ flair.define_default('block_cursor', {
   foreground: '#c3c3c3',
   background: '#000000',
   background_alpha: 0.5,
-  min_width: 5,
   height: 'text'
   text_color: '#dddddd',
   min_width: 'letter'
@@ -30,7 +29,6 @@ flair.define_default('block_cursor', {
 flair.define_default('inactive_cursor', {
   type: flair.RECTANGLE,
   foreground: '#cc3333',
-  min_width: 5,
   line_width: 1,
   height: 'text',
   min_width: 'letter'

@@ -41,7 +41,7 @@ describe 'File', ->
       assert.is_false tmpfile.exists
 
     it 'returns the return values of <f>', ->
-      f = (file) -> "abc", {b: 1}
+      f = -> "abc", {b: 1}
 
       str, tab = File.with_tmpfile(f)
       assert.equals "abc", str
@@ -444,7 +444,7 @@ describe 'File', ->
       context 'and it returns "break"', ->
         it 'causes an early return', ->
           with_populated_dir (dir) ->
-            files, cancelled = dir:find(on_enter: (enter_dir, files) ->
+            files, cancelled = dir:find(on_enter: (enter_dir) ->
               if enter_dir.basename == 'child1'
                 return 'break'
             )

@@ -67,7 +67,7 @@ launch = (argv, p_opts) ->
 
   spawn.async_with_pipes(opts)
 
-child_exited = (pid, status, process) ->
+child_exited = (_, status, process) ->
   process:_handle_finish(ffi_cast('gint', status))
 
 pump_stream = (stream, handler, parking) ->

@@ -37,7 +37,7 @@ describe 'lsp.document_highlight', ->
     client = {
       initialized: true,
       capabilities: { documentHighlightProvider: true },
-      send_request: spy.new((_, method, params, callback) ->
+      send_request: spy.new((_, method, _, callback) ->
         append(sent, method)
         append(callbacks, callback)
         #callbacks

@@ -54,7 +54,7 @@ class MenuPopup extends Popup
     if self.callback(item)
       return @close()
 
-  on_insert_at_cursor: (editor, args) =>
+  on_insert_at_cursor: =>
     @close()
     return
 
@@ -76,7 +76,7 @@ class MenuPopup extends Popup
     page_down: => @list:next_page()
     page_up: => @list:prev_page()
 
-    on_unhandled: (event, source, translations, self) ->
+    on_unhandled: (event, _, translations, self) ->
       -- if a bare modifier such as just 'ctrl', don't close popup
       return if bindings.is_modifier(translations)
       -- any other not character such as home or escape closes the popup

@@ -17,5 +17,5 @@ core.define 'GUnixInputStream < GInputStream', {
     close_fd: 'gboolean'
   }
 
-}, (t, fd, close_fd = true) ->
+}, (_, fd, close_fd = true) ->
   ffi.gc(C.g_unix_input_stream_new(fd, close_fd), release)

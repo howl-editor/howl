@@ -358,7 +358,7 @@ three    four    ]] .. '\n', buf.text
       buf.text = 'one\nend'
       list:insert(buf, 5)
       list:update('it')
-      for i = 1, 2
+      for _ = 1, 2
         assert.equal 'one\nitem1\nitem2\nend', buf.text
         assert.equal 5, list.start_pos
 

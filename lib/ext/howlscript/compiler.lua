@@ -349,7 +349,7 @@ function Compiler:bind(name, n, what)
         what, name, decl.line), n, #name)
     end
   end
-  self.scope:declare(name, n.line, n.col, what)
+  return self.scope:declare(name, n.line, n.col, what)
 end
 
 function Compiler:need_self(n)
@@ -1896,7 +1896,7 @@ function Compiler:stmt_Class(s)
 
   -- the lines of the properties, of their accessors (by 'get name' and 'set name'),
   -- and of the members sharing a name with one
-  local properties, accessors, members = {}, {}, {}
+  local properties, accessors, members, classvars = {}, {}, {}, {}
 
   for _, item in ipairs(s.body) do
     if item.k == 'prop' then
@@ -1906,7 +1906,11 @@ function Compiler:stmt_Class(s)
           self:error(format("'%s' is already defined as a property on line %d of this class",
             kn, properties[kn]), item, #kn)
         end
-        members[kn] = members[kn] or item.line
+        if members[kn] then
+          self:error(format("'%s' is already defined on line %d of this class",
+            kn, members[kn]), item, #kn)
+        end
+        members[kn] = item.line
       end
       self:class_member(item.line, item.key, item.value)
     elseif item.k == 'meta' then
@@ -1949,6 +1953,11 @@ function Compiler:stmt_Class(s)
       self.cls.method, self.cls.accessor = nil, nil
       if first then E:w('}') end
     elseif item.k == 'classvar' then
+      if classvars[item.key] then
+        self:error(format("'@%s' is already defined on line %d of this class",
+          item.key, classvars[item.key]), item, #item.key + 1)
+      end
+      classvars[item.key] = item.line
       E:stmt(item.line)
       E:w('self' .. field(item.key) .. ' = ')
       self.cls.method, self.cls.static = item.key, true
@@ -2323,8 +2332,35 @@ function Compiler:e_String(e, min)
   if paren then E:w(')') end
 end
 
+-- The key of a table entry when the source spells it out, a name or a quoted string
+-- without interpolation, for finding one given twice. A long string's text is raw
+-- rather than escaped, so it isn't compared with the others.
+local function entry_key(entry)
+  if entry.k == 'named' then return entry.key end
+  if entry.k == 'expr' and entry.key.k == 'String' and entry.key.q ~= '[' then
+    return key_name(entry.key)
+  end
+end
+
+-- Rejects a key given twice in a table literal or a call's named arguments, where
+-- the later value would silently replace the earlier one.
+function Compiler:check_keys(e)
+  local seen = {}
+  for _, entry in ipairs(e.entries) do
+    local k = entry_key(entry)
+    if k then
+      if seen[k] then
+        self:error(format("'%s' is already given on line %d of %s", k, seen[k],
+          e.implicit and 'these named arguments' or 'this table'), entry, #k)
+      end
+      seen[k] = entry.line
+    end
+  end
+end
+
 function Compiler:e_Table(e)
   local E = self.E
+  self:check_keys(e)
   E:w('{')
   for i, entry in ipairs(e.entries) do
     if i > 1 then E:w(', ') end
@@ -2355,6 +2391,9 @@ function Compiler:func(e, no_return)
   local vararg = false
   if e.fat then names[1] = 'self' end
   for _, p in ipairs(e.params) do
+    if e.fat and p.name == 'self' then
+      self:error("'=>' already takes self; drop the self parameter, or use '->'", p.tok, 4)
+    end
     if p.vararg then
       vararg = true
       names[#names + 1] = '...'
@@ -2370,8 +2409,13 @@ function Compiler:func(e, no_return)
   -- '@x' reads the self a method takes implicitly, which nothing can name to mark
   -- it used, so the linter leaves it (see linter.lua's implicit check)
   if e.fat then self.scope:declare('self', e.line, e.col, 'parameter').implicit = true end
-  for _, p in ipairs(e.params) do
-    if p.name then self:bind(p.name, p.tok, 'parameter') end
+  for i, p in ipairs(e.params) do
+    if p.name then
+      local decl = self:bind(p.name, p.tok, 'parameter')
+      -- a method written with '->' names its self to take the parameters after it,
+      -- so the linter leaves that self alone when it isn't the only parameter
+      if i == 1 and p.name == 'self' and #e.params > 1 then decl.leading_self = true end
+    end
   end
 
   for _, p in ipairs(e.params) do

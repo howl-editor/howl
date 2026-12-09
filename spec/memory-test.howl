@@ -264,7 +264,7 @@ buffer_navigation = ->
       break if #big_files == 1
 
   run_test 'Paging buffers', '10Kb', 50, ->
-    do_for_each_open_buffer big_files, (b) ->
+    do_for_each_open_buffer big_files, ->
       cursor = app.editor.cursor
       command.cursor_start()
       process_events()

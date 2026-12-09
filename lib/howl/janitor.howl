@@ -75,13 +75,13 @@ print_usages = ->
   g_allocs = gobject.get_allocations()
   print("\nG allocations")
   print("==========================================")
-  for i, alloc in ipairs(g_allocs)
+  for _, alloc in ipairs(g_allocs)
     print("#{alloc[1]}: #{alloc[2]}")
 
   print()
   print("\nCallbacks (#{callbacks.count()})")
   print("==========================================")
-  for i, cb in ipairs(callbacks.summarize())
+  for _, cb in ipairs(callbacks.summarize())
     print("#{cb[1]}: #{cb[2]}")
 
 
@@ -89,7 +89,7 @@ print_usages = ->
     print()
     print("\nParked dispatches (#{dispatch.nr_parked()})")
     print("==========================================")
-    for i, cb in ipairs(dispatch.summarize())
+    for _, cb in ipairs(dispatch.summarize())
       print("#{cb[1]}: #{cb[2]}")
     print()
 

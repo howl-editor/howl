@@ -59,7 +59,7 @@ skip_if_next = (subject, pos, token) ->
   if subject:sub(pos, pos + #token - 1) == token
     return pos + #token
 
-match_if_equal = (subject, pos, value1, value2) ->
+match_if_equal = (_, pos, value1, value2) ->
   return pos if value1 == value2
 
 last_token_matched = (subject, pos, pattern) ->
@@ -102,7 +102,7 @@ sub_lex_capture_start = (sub_text, sub_start_pos, cur_pos) ->
 
   sub_text, sub_start_pos, capture
 
-sub_lex_capture = (subject, cur_pos, mode_name, sub_text) ->
+sub_lex_capture = (_, cur_pos, mode_name, sub_text) ->
   sub_start_pos = cur_pos - #sub_text
   m = mode.by_name(mode_name)
   sub_text, sub_start_pos, ret = sub_lex_capture_start(sub_text, sub_start_pos, cur_pos)
@@ -117,7 +117,7 @@ sub_lex_capture = (subject, cur_pos, mode_name, sub_text) ->
 
   unpack(ret)
 
-lexer_sub_lex_capture = (subject, cur_pos, mode_style, lexer, sub_text) ->
+lexer_sub_lex_capture = (_, cur_pos, mode_style, lexer, sub_text) ->
   sub_start_pos = cur_pos - #sub_text
   sub_text, sub_start_pos, ret = sub_lex_capture_start(sub_text, sub_start_pos, cur_pos)
   append(ret, sub_start_pos)
@@ -125,7 +125,7 @@ lexer_sub_lex_capture = (subject, cur_pos, mode_style, lexer, sub_text) ->
   append(ret, "inline|#{mode_style}")
   unpack(ret)
 
-function_sub_lex_capture = (subject, cur_pos, mode_style, f, sub_text) ->
+function_sub_lex_capture = (_, cur_pos, mode_style, f, sub_text) ->
   sub_start_pos = cur_pos - #sub_text
   sub_text, sub_start_pos, ret = sub_lex_capture_start(sub_text, sub_start_pos, cur_pos)
   append(ret, sub_start_pos)
@@ -143,7 +143,7 @@ function_sub_lex_capture = (subject, cur_pos, mode_style, f, sub_text) ->
   append(ret, "inline|#{mode_style}")
   unpack(ret)
 
-pattern_sub_lex_capture = (subject, cur_pos, mode_name, mode_style, sub_text) ->
+pattern_sub_lex_capture = (_, cur_pos, mode_name, mode_style, sub_text) ->
   real_sub_start_pos = cur_pos - #sub_text
   start_pos = real_sub_start_pos - #mode_name
   m = mode.by_name(mode_name)
@@ -313,6 +313,6 @@ with lexer
       p = Ct(match^0)
       p:match(text)
 
-setmetatable(lexer, __call: (t, ...) -> lexer.new(...))
+setmetatable(lexer, __call: (_, ...) -> lexer.new(...))
 
 return lexer

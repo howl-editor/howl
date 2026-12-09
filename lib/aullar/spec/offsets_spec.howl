@@ -167,7 +167,7 @@ describe 'offsets', ->
         text = rand_text(math.random(0, 3000))
         gb = GapBuffer('unsigned char', #text, initial: text, gap_size: seed % 2 == 0 and 3 or 100)
 
-        for _step = 1, 100
+        for _ = 1, 100
           len = u_len(text)
           if math.random(2) == 1
             s = rand_text(math.random(1, math.random() < 0.2 and 2000 or 20))

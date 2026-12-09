@@ -175,7 +175,7 @@ run_scenario = ->
   fail("#{current_theme}: the scenario took no shot") if ok and #shots == taken
 
 -- combines each shot's images for the themes into one, if ImageMagick is installed
-montage = (themes) ->
+montage = ->
   cmd = sys.find_executable('montage') and { 'montage' }
   cmd or= sys.find_executable('magick') and { 'magick', 'montage' }
   unless cmd

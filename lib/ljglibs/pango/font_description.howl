@@ -35,7 +35,7 @@ core.define 'PangoFontDescription', {
   meta: {
     __tostring: => ffi.string(C.pango_font_description_to_string(@))
   }
-}, (t, initial = {}) ->
+}, (_, initial = {}) ->
   desc = ffi_gc(C.pango_font_description_new(), C.pango_font_description_free)
   desc[k] = v for k, v in pairs(initial)
   desc

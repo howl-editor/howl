@@ -37,8 +37,8 @@ describe 'core', ->
 
       it 'provides automatic getting and setting for named, GObject, properties', ->
         ffi.cdef('typedef struct {} my_gobject_type;')
-        set_typed = setmetatable({}, __call: (t, o, ...) -> t.args = {...})
-        get_typed = setmetatable({}, __call: (t, o, ...) ->
+        set_typed = setmetatable({}, __call: (t, _, ...) -> t.args = {...})
+        get_typed = setmetatable({}, __call: (t, _, ...) ->
           t.args = {...}
           123
         )
@@ -113,7 +113,7 @@ describe 'core', ->
                 set: (v) => @.foo = v
               }
             }
-          }, (spec, ...) ->
+          }, (_, ...) ->
             first_args = {...}
             ffi.new('my_prop_type')
           )
@@ -134,7 +134,7 @@ describe 'core', ->
             meta: {
               __plain_constructor: true
             }
-          }, (spec, ...) ->
+          }, (_, ...) ->
             ffi.new('my_prop_type')
           )
 

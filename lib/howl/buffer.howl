@@ -396,7 +396,7 @@ class Buffer
   add_view_ref: =>
     @viewers += 1
 
-  remove_view_ref: (view) =>
+  remove_view_ref: =>
     @viewers -= 1
 
   _associate_with_file: (file) =>

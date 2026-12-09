@@ -27,7 +27,7 @@ core.define('GFileEnumerator', {
   next_files_async: (num_files, priority = glib.PRIORITY_DEFAULT, callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
 
       status, ret, err_code = get_error(C.g_file_enumerator_next_files_finish, @, res)
@@ -44,7 +44,7 @@ core.define('GFileEnumerator', {
   close_async: (priority = glib.PRIORITY_DEFAULT, callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_file_enumerator_close_finish, @, res)
 
@@ -108,7 +108,7 @@ return core.define('GFile', {
   enumerate_children_async: (attributes, flags = @QUERY_INFO_NONE, priority = glib.PRIORITY_DEFAULT, callback) =>
     local handle
 
-    handler = (source, res) ->
+    handler = (_, res) ->
       callbacks.unregister(handle)
       status, ret, err_code = get_error(C.g_file_enumerate_children_finish, @, res)
       if not status

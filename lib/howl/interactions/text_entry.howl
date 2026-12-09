@@ -7,7 +7,7 @@ class TextReader
   new: (opts={}) =>
     @opts = moon.copy(opts)
 
-  init: (command_line, opts = {}) =>
+  init: (command_line) =>
     @command_line = command_line
     @command_line.prompt = @opts.prompt
     @command_line.title = @opts.title

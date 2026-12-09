@@ -33,7 +33,7 @@ class CurrentLineMarker
     current_flair.height = @_height
     flair.draw(current_flair, display_line, @_offset, @_offset, x, y, cr)
 
-  draw_after: (x, y, display_line, cr, col) =>
+  draw_after: (x, y, display_line, cr) =>
     block = display_line.block
     overlay_flair = flair.get('current_line_overlay')
 

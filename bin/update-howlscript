@@ -17,7 +17,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 # The Howlscript version Howl carries. Change it here, run this script, and commit
 # both this file and what it writes into lib/ext/howlscript.
-HOWLSCRIPT_VERSION=0.5.0
+HOWLSCRIPT_VERSION=0.5.1
 
 # A checkout of the Howlscript repository, used instead of downloading when it is
 # there: its scripts/make-release builds the archive from its tag.

@@ -281,7 +281,7 @@ class Buffer
     error(ret) unless status
     ret
 
-  lines: (start_line = 1, end_line) =>
+  lines: (start_line = 1) =>
     i = start_line - 1
     lines = @_lines
     ->

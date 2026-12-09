@@ -16,7 +16,7 @@ new = (options = {}) ->
       rawset(spy, 'called_with', {...})
       options.with_return
 
-    __index: (t, k) ->
+    __index: (_, k) ->
       append(spy.reads, k)
       if options.as_null_object
         sub = new(options)
@@ -24,7 +24,7 @@ new = (options = {}) ->
         return sub
       spy.writes[k]
 
-    __newindex: (t, k, v) ->
+    __newindex: (_, k, v) ->
       spy.writes[k] = v
   })
   spy

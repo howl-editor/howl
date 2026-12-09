@@ -6,7 +6,7 @@
 {:SandboxedLoader} = howl.util
 
 _G = _G
-{:error, :log, :type, :callable, :table, :pairs, :tostring, :typeof, :pcall} = _G
+{:error, :log, :type, :callable, :table, :pairs, :typeof, :pcall} = _G
 
 _G.bundles = {}
 
@@ -157,5 +157,5 @@ signal.register('bundle-unloaded', {
 })
 
 return _G.setmetatable(bundle, {
-  __index: (t, k) -> k == 'unloaded' and unloaded() or nil
+  __index: (_, k) -> k == 'unloaded' and unloaded() or nil
 })

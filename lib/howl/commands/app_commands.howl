@@ -148,7 +148,7 @@ command.register {
     editor = howl.app:add_buffer(buffer)
     editor.cursor:eof()
 
-    bindings.capture (event, source, translations) ->
+    bindings.capture (event, _, translations) ->
       buffer.lines:delete(3, #buffer.lines)
       buffer:append('Key translations (usable from bindings):\n', 'comment')
       buffer:append(serpent.block(translations, comment: false))
@@ -239,7 +239,7 @@ command.register {
     log.warn('Could not find any currently active bundle to reload')
 }
 
-matcher_find = (entry, matcher, start) ->
+matcher_find = (entry, matcher) ->
   -- entry is result of parse_line and matcher is result of parse_query
   how, positions = matcher(entry.text, entry.case_text)
   if how
@@ -864,7 +864,7 @@ command.register {
   input: (opts) ->
     opts.directory = get_project_root()
     search_input_list(opts)
-  handler: (loc) ->
+  handler: ->
 }
 
 command.register {
@@ -880,5 +880,5 @@ return command.register {
   name: 'folder-search-list',
   description: 'Searches files in the specified directory, listing results in a buffer'
   input: search_input_list
-  handler: (loc) ->
+  handler: ->
 }
