@@ -18,7 +18,7 @@
 # this runs, by lib/scripts/spec2md.howl, so this needs a built Howl and a display.
 # `serve` doesn't remake them as specs change.
 #
-# Deploying uses the AWS profile `howl` unless AWS_PROFILE names another.
+# Deploying uses the AWS profile `howlscript` unless AWS_PROFILE names another.
 
 set -eu
 
@@ -96,10 +96,11 @@ case $command in
   check) exec "$ZOLA" --root "$SITE" check "$@" ;;
   deploy)
     build
-    export AWS_PROFILE="${AWS_PROFILE:-howl}"
+    export AWS_PROFILE="${AWS_PROFILE:-howlscript}"
     # Every page is made anew, so everything is uploaded, and the Cache-Control set,
-    # each time. --delete takes away what the build no longer has
-    exec aws s3 sync "$SITE/public" "s3://$BUCKET" --delete --region "$REGION" \
+    # each time. The bucket serves objects by their ACL, so each must be public-read.
+    # --delete takes away what the build no longer has
+    exec aws s3 sync "$SITE/public" "s3://$BUCKET" --delete --region "$REGION" --acl public-read \
       --cache-control 'max-age=1800' "$@"
     ;;
 esac
