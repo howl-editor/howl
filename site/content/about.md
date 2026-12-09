@@ -92,8 +92,7 @@ offers excellent C integration via its ffi interface.
 
 #### [Howlscript]
 
-A language made for Howl that compiles into Lua, as the successor to MoonScript.
-Nearly all of Howl's code is written in Howlscript, and it's the recommended
+A clean, concise language that compiles into Lua. Nearly all of Howl's code is written in Howlscript, and it's the recommended
 language for configuration and bundles.
 
 #### [MoonScript](https://moonscript.org)

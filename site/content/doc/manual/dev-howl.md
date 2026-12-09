@@ -30,11 +30,10 @@ Howl directly from the checkout directory.
 
 Howl has a minimal C core, and has some dependencies written in C as well, all
 of which is compiled as you type `make`. Nearly all of Howl is actually written
-in [Howlscript], the successor to MoonScript made for Howl (and some Lua)
-however, and new code should be written in Howlscript as well. While neither is
-compiled in the traditional sense, for Howl they are all compiled down to
-LuaJIT byte code. This is done for performance reasons, as we are mindful of the
-startup time for Howl.
+in [Howlscript] however, a language that compiles to Lua, with some plain Lua
+besides, and new code should be written in Howlscript as well. Howl compiles
+both down to LuaJIT byte code. This is done for performance reasons, as we are
+mindful of the startup time for Howl.
 
 [Howlscript]: https://howlscript.io/reference/
 
