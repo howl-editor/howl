@@ -31,17 +31,17 @@ bundle, and put your CSS file in it:
 
 ```
 ~/.howl/bundles/my-theme/
-├── init.moon
+├── init.howl
 └── my-theme.css
 ```
 
-The bundle's `init.moon` registers the theme, and unregisters it again when the
+The bundle's `init.howl` registers the theme, and unregisters it again when the
 bundle is unloaded:
 
-```moonscript
+```howl
 {:theme} = howl.ui
 
-theme.register 'My Theme', bundle_file('my-theme.css')
+theme.register('My Theme', bundle_file('my-theme.css'))
 
 {
   info: {
@@ -49,7 +49,7 @@ theme.register 'My Theme', bundle_file('my-theme.css')
     description: 'My own theme',
     license: 'MIT',
   },
-  unload: -> theme.unregister 'My Theme'
+  unload: -> theme.unregister('My Theme')
 }
 ```
 

@@ -59,10 +59,10 @@ parameter is ignored.
 Invokes `f` with the buffer writable, restoring its `read_only` status
 afterwards. This allows for updating a buffer that is read-only for the user:
 
-```moonscript
-buffer = howl.ui.ActionBuffer!
+```howl
+buffer = howl.ui.ActionBuffer()
 buffer.read_only = true
-buffer\modify -> buffer\append 'Updated!', 'comment'
+buffer:modify(-> buffer:append('Updated!', 'comment'))
 ```
 
 ### style (start_pos, end_pos, style_name)

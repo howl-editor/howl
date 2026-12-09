@@ -22,12 +22,13 @@ provides the name of the command, a description, an optional `input` function
 and a `handler` function. As an example, consider a possible definition of an
 `open` command:
 
-```moonscript
-howl.command.register
+```howl
+howl.command.register {
   name: 'open',
-  description: 'Open a file'
+  description: 'Open a file',
   input: howl.interact.select_file
-  handler: (file) -> howl.app\open_file file
+  handler: (file) -> howl.app:open_file(file)
+}
 ```
 
 When the user invokes this command, the `input` function is called first. In
@@ -80,19 +81,18 @@ accepted by the handler.
 Here are some examples of invoking commands in various ways:
 
 
-```moonscript
-howl.command.save!  -- invoke "save"
+```howl
+howl.command.save()  -- invoke "save"
 
-howl.command.buffer_reload!  -- invokes "buffer-reload"
+howl.command.buffer_reload()  -- invokes "buffer-reload"
 
 -- The following invokes the "open" command, but does not prompt the user for
 -- a file to open. It just opens /path/to/myfile
-howl.command.open howl.io.File('/path/to/some_file')
+howl.command.open(howl.io.File('/path/to/some_file'))
 
 -- The following invokes the "open" command and prompts the user for a file
 -- to open under /path/to/dir
-howl.command.run 'open /path/to/dir'
-
+howl.command.run('open /path/to/dir')
 ```
 
 ---
@@ -151,14 +151,14 @@ behaves the same as running `open` and then typing "path/to/folder".
 
 Here are some examples of invoking commands using the `run` function:
 
-```moonscript
-howl.command.run "save"  -- invokes "save"
+```howl
+howl.command.run("save")  -- invokes "save"
 
-howl.command.run "buffer-reload"  -- invokes "buffer_reload"
+howl.command.run("buffer-reload")  -- invokes "buffer_reload"
 
 -- The following invokes the "open" command. Since it is an interactive command,
 -- this displays the command line and lets the user select a file to open.
-howl.command.run "open"
+howl.command.run("open")
 ```
 
 ### unregister (name)

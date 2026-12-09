@@ -10,8 +10,8 @@ Howl markup is a simple markup used for easily creating [StyledText] instances.
 It's a simple HTML-like markup that allows markup up specified parts of a string
 with certain styles. For example:
 
-```moonscript
-m = require 'howl.ui.markup.howl'
+```howl
+m = require('howl.ui.markup.howl')
 
 styled_text = m('<keyword>foo</keyword>')
 -- => A StyledText instance containing "foo", with the style "keyword"

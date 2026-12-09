@@ -85,12 +85,12 @@ property. The editor is added to [.editors] before the return of the method.
   [Window.add_view](@/doc/api/ui/window.md#add-view-view-placement-right-of-anchor-focus-child) for more information about possible
   placement values.
 
-#### Example use (Moonscript):
+#### Example use (Howlscript):
 
-```moonscript
-buffer = howl.app\new_buffer!
+```howl
+buffer = howl.app:new_buffer()
 buffer.text = 'Show this text in the new buffer'
-howl.app\new_editor :buffer
+howl.app:new_editor(:buffer)
 ```
 
 ### new_window (properties = {})

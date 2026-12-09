@@ -15,8 +15,8 @@ displaying a list of choices and letting the user pick one. Interactions use the
 command line, and optionally additional widgets, to get information from the
 user. For example, consider this call to the `read_text` interaction:
 
-```moonscript
-name = howl.interact.read_text prompt: 'Enter your name:'
+```howl
+name = howl.interact.read_text(prompt: 'Enter your name:')
 ```
 
 Here the `read_text` interaction displays the given prompt in the command line
@@ -37,11 +37,12 @@ interaction is available.
 
 Here is an example interaction definition:
 
-```moonscript
-howl.interact.register
-  name: 'choose-color'
+```howl
+howl.interact.register {
+  name: 'choose-color',
   description: 'Choose a primary color'
-  handler: -> howl.interact.select items: {'red', 'blue', 'green'}
+  handler: -> howl.interact.select(items: {'red', 'blue', 'green'})
+}
 ```
 
 The above handler displays a selection list containing three items and lets the
@@ -116,9 +117,9 @@ by the user when the user presses `enter`, or `nil` if the user presses
 
 Example:
 
-```moonscript
-name = howl.interact.read_text title:'Name', prompt:'Enter name:'
-log.info 'Hello '..name if name
+```howl
+name = howl.interact.read_text(title: 'Name', prompt: 'Enter name:')
+log.info('Hello '..name) if name
 ```
 
 ## Simple choice selection
@@ -160,12 +161,13 @@ Examples:
 
 The following example displays a list of three items with a column header.
 
-```moonscript
-color = howl.interact.select
-  items: {'red', 'blue', 'green'}
+```howl
+color = howl.interact.select {
+  items: {'red', 'blue', 'green'},
   columns: {{header: 'Color'}}
+}
 if color
-  log.info 'You selected:'..color
+  log.info('You selected:'..color)
 ```
 
 The following example displays a two column list. It also shows how string
@@ -173,17 +175,18 @@ fields can be used in the items table (`cmd: 'run'` below). Unlike numerically
 indexed fields, string fields are not displayed, but they can be used to
 associate additional data with each item.
 
-```moonscript
-selection = howl.interact.select
+```howl
+selection = howl.interact.select {
   items: {
     {'Run', 'Run this file', cmd: 'run'},
     {'Compile', 'Compile this file', cmd: 'compile'},
   }
+}
 if selection
   if selection.cmd == 'run'
-    log.info 'running...'
+    log.info('running...')
   else
-    log.info 'compiling...'
+    log.info('compiling...')
 ```
 
 More advanced selection options including hierarchical menus are provided by
@@ -314,13 +317,14 @@ interaction provides a powerful UI that allows the user to navigate the tree.
 
 Here is an example that shows a flat list of items.
 
-```moonscript
+```howl
 root = {
   display_items: -> {'road', 'air', 'sea'}
 }
-howl.interact.explore
-  path: {root}
+howl.interact.explore {
+  path: {root},
   prompt: 'Choose travel:'
+}
 ```
 
 The `root` object above is a single node that contains three child nodes. The
@@ -339,26 +343,27 @@ selected item is returned.
 To add a nested level of items, `display_items` may return explorer objects
 instead of strings:
 
-```moonscript
+```howl
 root = {
   display_items: -> {
     {
       display_items: -> {'car', 'bus', 'train'}
       display_row: -> {'road'}
-    }
+    },
     {
       display_items: -> {'helicopter', 'airplane'}
       display_row: -> {'air'}
-    }
+    },
     {
       display_items: -> {'submarine', 'ship'}
       display_row: -> {'sea'}
     }
   }
 }
-howl.interact.explore
-  path: {root}
+howl.interact.explore {
+  path: {root},
   prompt: 'Choose travel:'
+}
 ```
 
 Above, each item under the root is itself an explorer object. Note that the
@@ -431,12 +436,13 @@ selected text. Optionally can also be used for search and *replace*.
 Here is an example that shows how to invoke this interaction for simple search
 the current buffer:
 
-```moonscript
+```howl
 buf = howl.app.editor.buffer
-howl.interact.buffer_search
+howl.interact.buffer_search {
   buffer: buf
-  find: (line, query, start) -> line.text\find query, start
+  find: (line, query, start) -> line.text:find(query, start)
   replace: (_, _, _, replacement) -> replacement
+}
 ```
 
 When run, the interaction displays a preview of all lines in `buffer`. As the

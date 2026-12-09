@@ -7,10 +7,8 @@ title = "About"
 Howl is a general purpose editor that aims to be both lightweight
 and fully customizable. It is built on top of the very fast
 [LuaJIT](http://luajit.org) runtime, uses [GTK](http://www.gtk.org) for its
-interface, and can be extended in [Lua](http://www.lua.org),
-[Moonscript](http://www.moonscript.org) or [Howlscript]. It is known to work on
-Linux, but
-should work on at least the \*BSD:s as well.
+interface, and can be extended in [Howlscript] or [Lua](http://www.lua.org).
+It is known to work on Linux, but should work on at least the \*BSD:s as well.
 
 It is released as free software under the
 [MIT](http://opensource.org/licenses/MIT) license, and is
@@ -55,9 +53,10 @@ API Howl itself is using.
 Should the Howl API not be enough, you can directly interact with C libraries using
 LuaJIT's [ffi](http://luajit.org/ext_ffi.html) library.
 
-Howl can be developed for in [Howlscript], [Moonscript](http://www.moonscript.org)
-or [Lua](http://www.lua.org), whatever suits your taste better. They all target
-the Lua runtime, so whatever you choose you're going to have to learn Lua.
+Howl can be developed for in [Howlscript], the language Howl itself is written
+in, or in plain [Lua](http://www.lua.org). Code written in
+[MoonScript](https://moonscript.org) is still supported too. They all target the
+Lua runtime, so whatever you choose you're going to have to learn some Lua.
 Fortunately, Lua is a small and quite elegant language that's easy to pick up if
 you have any previous programming experience.
 
@@ -93,14 +92,15 @@ offers excellent C integration via its ffi interface.
 
 #### [Howlscript]
 
-The successor to Moonscript made for Howl, which compiles into Lua as well.
-Nearly all of Howl's code is written in Howlscript.
+A language made for Howl that compiles into Lua, as the successor to MoonScript.
+Nearly all of Howl's code is written in Howlscript, and it's the recommended
+language for configuration and bundles.
 
-#### [Moonscript](http://www.moonscript.org)
+#### [MoonScript](https://moonscript.org)
 
 "MoonScript is a dynamic scripting language that compiles into Lua. It gives you
 the power of one of the fastest scripting languages combined with a rich set of
-features." Howl was written in Moonscript before Howlscript, and bundles and
+features." Howl was written in MoonScript before Howlscript, and bundles and
 configuration can still be written in it.
 
 #### [LPeg](http://www.inf.puc-rio.br/~roberto/lpeg/)
@@ -117,4 +117,4 @@ speaking use Scintillua, it reuses a lot of its lexers.
 
 "Elegant Lua unit testing". Used in Howl for its specs.
 
-[Howlscript]: https://howlscript.io/reference/
+[Howlscript]: https://howlscript.io/

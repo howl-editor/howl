@@ -92,14 +92,13 @@ more information).
 
 Example of modifying an existing indicator from a key handler:
 
-```moonscript
+```howl
 howl.bindings.push {
   editor: {
     shift_i: (editor) ->
       editor.indicator.vi.label = 'My interesting VI info text'
   }
 }
-
 ```
 
 ### last_edit_pos

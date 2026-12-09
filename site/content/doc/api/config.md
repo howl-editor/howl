@@ -174,8 +174,8 @@ into a native representation.
 Returns a [proxy](#proxy-scope-write-layer-default-read-layer) config object for the specified file scope. The
 returned object can be used to get and set configuration variables directly for the file scope, for instance:
 
-```moonscript
-c = config.for_file '/home/user/some/path'
+```howl
+c = config.for_file('/home/user/some/path')
 c.indent = 4
 ```
 

@@ -42,11 +42,11 @@ to cancel the timer.
 As an example, the below snippet would cause the text "I was invoked with Log
 me!" to be logged after approximately 500 milliseconds:
 
-```moonscript
+```howl
 callback = (text) ->
-  log.info "I was invoked with #{text}"
+  log.info("I was invoked with #{text}")
 
-timer.after 0.5, callback, 'Log me!'
+timer.after(0.5, callback, 'Log me!')
 ```
 
 ### after_approximately (seconds, callback, ...)

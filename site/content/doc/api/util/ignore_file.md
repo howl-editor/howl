@@ -71,16 +71,16 @@ frob
 
 The following snippet shows the expected results:
 
-```moonscript
+```howl
 dir = howl.io.File('/tmp/root')
-ignore = howl.util.ignore_file.evaluator dir
-ignore 'obj.o' -- => true (from parent ignore file)
-ignore 'bar' -- => true (from parent ignore file)
-ignore 'zed' -- => true (from root file)
-ignore 'sub/sandwich' -- => true (from root ignore file)
-ignore 'sub/my.o' -- => false (overriden from sub ignore file)
-ignore 'sub/frob' -- => true (from sub ignore file)
-ignore 'frob' -- => false (ignored only in sub directory)
+ignore = howl.util.ignore_file.evaluator(dir)
+ignore('obj.o') -- => true (from parent ignore file)
+ignore('bar') -- => true (from parent ignore file)
+ignore('zed') -- => true (from root file)
+ignore('sub/sandwich') -- => true (from root ignore file)
+ignore('sub/my.o') -- => false (overriden from sub ignore file)
+ignore('sub/frob') -- => true (from sub ignore file)
+ignore('frob') -- => false (ignored only in sub directory)
 ```
 
 ### ignore_file(file, dir)

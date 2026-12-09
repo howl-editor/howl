@@ -75,11 +75,13 @@ Registers the signal specified in `name`, with the options specified in
 
 *Example of how to register a signal*:
 
-```moonscript
-signal.register 'mode-registered',
+```howl
+signal.register('mode-registered', {
   description: 'Signaled right after a mode was registered',
-  parameters:
+  parameters: {
     name: 'The name of the mode'
+  }
+})
 ```
 
 ### unregister (name)

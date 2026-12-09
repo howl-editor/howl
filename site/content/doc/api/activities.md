@@ -73,9 +73,9 @@ activities which would otherwise run uninterruptibly, and which can not for some
 reason be instrumented using [yield]. Avoid using this if at all possible since
 it has a very large impact on performance.
 
-#### Example use (Moonscript):
+#### Example use (Howlscript):
 
-```moonscript
+```howl
 files_found = 0
 cancel = false
 
@@ -84,10 +84,11 @@ activities.run {
   status: -> "Reading files.. (#{files_found} files read)"
   cancel: -> cancel = true
 }, ->
-  directory\find
+  directory:find {
     on_enter: (dir, files) ->
       files_found = #files
       return 'break' if cancel
+  }
 ```
 
 ### run_process (options, f)
@@ -127,20 +128,22 @@ Some activities will unless checked run uninterrupted, not providing the
 activities module with any chance of kicking in. In these cases the offending
 code can be instrumented with `yield` calls at suitable intervals.
 
-#### Example use (Moonscript):
+#### Example use (Howlscript):
 
-```moonscript
+```howl
 cancel = false
 activities.run {
   title: "Juggernaut",
   status: -> "I love iterating!",
   cancel: -> cancel = true
 }, ->
-  entries = load_100k_entries!
-  return for i = 1, #entries
+  entries = load_100k_entries()
+  mapped = {}
+  for i = 1, #entries
     break if cancel
-    activities.yield! if i % 1000 == 0
-    map_entry entries[i]
+    activities.yield() if i % 1000 == 0
+    mapped[i] = map_entry(entries[i])
+  mapped
 ```
 
 [run]: #run-options-f

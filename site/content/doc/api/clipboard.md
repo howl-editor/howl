@@ -54,13 +54,13 @@ function would be called on-demand as necessary to provide the content.
 
 Example:
 
-```moonscript
+```howl
 primary = howl.clipboard.primary
 primary.text = 'direct'
-print primary.text -- => 'direct'
+print(primary.text) -- => 'direct'
 primary.text = -> 'on-demand'
-print primary.text -- => 'on-demand'
-primary\clear!
+print(primary.text) -- => 'on-demand'
+primary:clear()
 ```
 
 

@@ -30,8 +30,8 @@ Howl directly from the checkout directory.
 
 Howl has a minimal C core, and has some dependencies written in C as well, all
 of which is compiled as you type `make`. Nearly all of Howl is actually written
-in [Howlscript], the successor to Moonscript for Howl (and some Lua) however,
-and code can also be written in Moonscript. While none of these is
+in [Howlscript], the successor to MoonScript made for Howl (and some Lua)
+however, and new code should be written in Howlscript as well. While neither is
 compiled in the traditional sense, for Howl they are all compiled down to
 LuaJIT byte code. This is done for performance reasons, as we are mindful of the
 startup time for Howl.
@@ -54,8 +54,8 @@ to the C core), it's also slow. For the typical workflow where you edit a source
 file and save it, only the byte code needs to be updated. Fortunately, Howl
 automatically updates this for you when it can, so it's something that you
 shouldn't have to consider. This will work out of the box as long as you run
-Howl directly from within the checkout directory - any Moonscript, Howlscript or
-Lua files below the checkout directoy will have their byte code versions
+Howl directly from within the checkout directory - any Howlscript, Lua or
+MoonScript files below the checkout directoy will have their byte code versions
 updated automatically as you save them.
 
 While the recommended way of developing for Howl is to simply run it from within
@@ -66,9 +66,9 @@ ordinary checkout directory. Since Howl cannot reasonably be expected to try and
 save byte code for arbitrary files scattered all over your file system, you have
 to specify the Howl source directory explicitly in this case. The configuration
 variable `howl_src_dir` can be used for this. For instance, you can set it like
-this in your Howl configuration (example using `~/.howl/init.moon`):
+this in your Howl configuration (example using `~/.howl/init.howl`):
 
-```moonscript
+```howl
 {:config} = howl
 {:File} = howl.io
 

@@ -15,20 +15,21 @@ Howl looks for a startup file in one of these locations:
 
 Inside this _user directory_, it searches for one of:
 
-- `init.moon`, written in [Moonscript](http://moonscript.org)
+- `init.howl`, written in [Howlscript], the language Howl itself is written in
 - `init.lua`, written in [Lua](http://www.lua.org)
-- `init.howl`, written in [Howlscript], the successor to Moonscript for Howl
+- `init.moon`, written in [MoonScript](https://moonscript.org), which is still
+  supported for existing configurations
 
-[Howlscript]: https://howlscript.io/reference/
+[Howlscript]: https://howlscript.io/
 
-Which flavor to pick depends on your preference with regards to these languages.
-Should there be more than one, Howl loads `init.howl`, `init.lua` or `init.moon`,
-in that order of preference.
+Howlscript is the recommended choice, and the examples in this documentation are
+written in it. Should there be more than one, Howl loads `init.howl`, `init.lua`
+or `init.moon`, in that order of preference.
 
 Should a startup file be found, it is loaded after Howl is initialized
 which includes loading all available bundles.
 Howl does not have any special configuration format for use with the
-startup file, instead it's just plain Lua, Moonscript or Howlscript.
+startup file, instead it's just plain Howlscript, Lua or MoonScript.
 
 The startup file is typically used for various types of configuration, but
 there's no restriction to what you can do in it - you have access to the entire
@@ -37,20 +38,20 @@ commands, can only be accessed after the application has fully initialized, and
 needs be run within an `'app-ready'` signal handler, rather than at the top
 level. For instance, this code launches the file selection command on startup:
 
-```moonscript
+```howl
 howl.signal.connect 'app-ready', ->
-  howl.command.run 'open'
+  howl.command.run('open')
 ```
 
 You can split up your startup code in multiple files if you like. Your local
 user files will be not found by an ordinary `require`, since the user directory
 is not part of the search path. However, there is a `user_load` helper available
 from your startup files that works the same way. For example, given
-`init.moon` and `other.moon` in the Howl user directory, you could load
+`init.howl` and `other.howl` in the Howl user directory, you could load
 'other' from init like so:
 
-```moonscript
-other = user_load 'other'
+```howl
+other = user_load('other')
 ```
 
 Just as with `require`, paths are given without any extension. Files are
@@ -188,19 +189,19 @@ API](@/doc/api/config.md).
 
 Let's have a look at configuring the `indent` variable as discussed in
 [Interactive configuration](#interactive-configuration) earlier, using the below
-example Moonscript init file (init.moon):
+example init file (`init.howl`):
 
-```moonscript
-import config, mode from howl
-import File from howl.io
+```howl
+{:config, :mode} = howl
+{:File} = howl.io
 
 -- Set indent globally to two spaces
 config.indent = 2
 
 -- Use four spaces for C files
-mode.configure 'c', {
+mode.configure('c', {
   indent: 4
-}
+})
 
 -- Set it to three for this weird project
 config.for_file('/home/nino/code/some_project').indent = 3
@@ -234,9 +235,9 @@ startup, and the variables set for projects in the projects themselves (see
 all modified variables every time you close Howl, you can use the
 `save_config_on_exit` configuration variable. If set to true, any changes made
 to the config using `set` will automatically be saved on exit. A simple way to
-enable automatic persistence is to add the following line to your `init.moon`:
+enable automatic persistence is to add the following line to your `init.howl`:
 
-```moonscript
+```howl
 config.save_config_on_exit = true
 ```
 
@@ -258,9 +259,9 @@ from the others. Here `indent` is 2, except in Python files, where it's 4:
 
 *Note*: Configuration set for specific files, folders or buffers is not saved.
 
-Another way to persist your settings is to manually update the `init.moon` file
+Another way to persist your settings is to manually update your init file
 as described in the [previous section](#setting-variables-upon-startup). Any
-variables set via `init.moon` override the variables automatically loaded from
+variables set in it override the variables automatically loaded from
 `config.json`, and from the configuration of projects.
 
 Older versions of Howl saved the configuration as `config.lua`. That is still
@@ -293,7 +294,7 @@ Howl's colors, fonts and backgrounds come from its theme. To change it, run
 [Overview](#overview) above. The new theme applies right away. To set it from
 your init file instead:
 
-```moonscript
+```howl
 howl.config.theme = 'Tomorrow Night Blue'
 ```
 
@@ -354,9 +355,9 @@ command name as a string), but sometimes you'll want to invoke commands
 programmatically from within your startup file. As an example, to enter
 VI mode automatically upon startup:
 
-```moonscript
+```howl
 howl.signal.connect 'app-ready', ->
-  howl.command.vi_on!
+  howl.command.vi_on()
 ```
 
 While it's possible in some cases to run commands directly in the init file, we

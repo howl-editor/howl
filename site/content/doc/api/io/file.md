@@ -33,11 +33,11 @@ The basename of the file.
 
 A list of children for the file, as File instances.
 
-```moonscript
-  children = howl.io.File('/bin/').children
-  #children -- => 161
-  basenames = [f.basename for f in *children]
-  table.concat basenames, ', ', 1, 5 -- => "bunzip2, bzcat, bzcmp, bzdiff, bzegrep"
+```howl
+children = howl.io.File('/bin/').children
+#children -- => 161
+basenames = [f.basename for f in *children]
+table.concat(basenames, ', ', 1, 5) -- => "bunzip2, bzcat, bzcmp, bzdiff, bzegrep"
 ```
 
 ### contents

@@ -9,11 +9,13 @@ title = "howl.ui.MenuPopup"
 A MenuPopup is a [Popup] displaying a list of items for the user to choose from.
 It's shown in an editor using the [Editor]'s `show_popup` method:
 
-```moonscript
-menu = howl.ui.MenuPopup {'one', 'two', 'three'}, (item) ->
-  log.info "Chose #{item}"
+```howl
+on_select = (item) ->
+  log.info("Chose #{item}")
   true
-howl.app.editor\show_popup menu, persistent: true
+
+menu = howl.ui.MenuPopup({'one', 'two', 'three'}, on_select)
+howl.app.editor:show_popup(menu, persistent: true)
 ```
 
 While showing, `down`/`ctrl_n` and `up`/`ctrl_p` move the selection, and
@@ -50,14 +52,17 @@ is closed if `callback` returns true.
 opened by an explicit action, rather than while typing, should set it to
 `action-popup`:
 
-```moonscript
+```howl
 items = {
   { 'Definition', icon: 'goto-definition' },
   { 'References', icon: 'goto-reference' }
 }
-menu = howl.ui.MenuPopup items, ((item) -> log.info "Chose #{item[1]}"; true),
-  css_class: 'action-popup'
-howl.app.editor\show_popup menu
+on_select = (item) ->
+  log.info("Chose #{item[1]}")
+  true
+
+menu = howl.ui.MenuPopup(items, on_select, css_class: 'action-popup')
+howl.app.editor:show_popup(menu)
 ```
 
 ## Properties

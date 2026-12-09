@@ -41,24 +41,26 @@ end
 howl.app.window.command_panel:run(TextReader)
 ```
 
-The same example rewritten in Moonscript is below:
+The same example rewritten in Howlscript is below:
 
-```moonscript
+```howl
 class TextReader
   new: (opts={}) =>
-    @opts = moon.copy opts
+    @opts = moon.copy(opts)
 
-  init: (@command_line) =>
+  init: (command_line) =>
+    @command_line = command_line
     @command_line.prompt = @opts.prompt
     @command_line.title = @opts.title
 
-  keymap:
+  keymap: {
     enter: =>
-      @command_line\finish @command_line.text
+      @command_line:finish(@command_line.text)
 
-    escape: => @command_line\finish!
+    escape: => @command_line:finish()
+  }
 
-howl.app.window.command_panel\run TextReader(prompt: 'Name:', title: 'Please enter your name')
+howl.app.window.command_panel:run(TextReader(prompt: 'Name:', title: 'Please enter your name'))
 ```
 
 The `command_panel.run` method is passed a table

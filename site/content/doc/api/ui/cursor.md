@@ -32,7 +32,7 @@ will be the same. With tabs, however, the column can be greater than the
 corresponding string offset for the line. See [column_index](#column-index) if
 you need access to the string offset instead. Consider:
 
-```moonscript
+```howl
 text = '\tstart'
 -- with the above loaded into 'editor', and config.tab_width = 4..
 editor.cursor.pos = 2
@@ -200,14 +200,14 @@ see the documentation for [column](#column) and
 
 For example:
 
-```moonscript
+```howl
 cursor = editor.cursor
 
 -- move the cursor to the tenth offset, extending the selection
-cursor\move_to pos: 10, extend: true
+cursor:move_to(pos: 10, extend: true)
 
 -- move the cursor to the third line, fifth visual column
-cursor\move_to line: 3, column: 5
+cursor:move_to(line: 3, column: 5)
 ```
 
 ### start (extend = false)

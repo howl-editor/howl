@@ -59,16 +59,16 @@ table containing the starting positions of the styled tables columns.
 
 The following example generates a table with column headers and column styles:
 
-```moonscript
-my_buffer = howl.ui.ActionBuffer!
-my_buffer\append howl.ui.StyledText.for_table {
+```howl
+my_buffer = howl.ui.ActionBuffer()
+my_buffer:append(howl.ui.StyledText.for_table({
     {'red', 'Error'},
     {'orange', 'Warning'},
     {'blue', 'Information'}
-  },
-  { {header: 'Color', style: 'string'},
+  }, {
+    {header: 'Color', style: 'string'},
     {header: 'Level', style: 'comment'}
-  }
+  }))
 ```
 
 ## Properties

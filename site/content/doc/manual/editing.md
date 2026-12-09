@@ -227,12 +227,12 @@ so that each line is at most as long as the configuration variable
 You can also turn on automatic reflowing of paragraphs if you like, by
 customizing the `auto_reflow_text` configuration variable. This reflow the
 current paragraph as you type if needed. For example, the author keeps this in
-his `~/.howl/init.moon` to enable automatic reflowing for markdown documents:
+his `~/.howl/init.howl` to enable automatic reflowing for markdown documents:
 
-```moonscript
-howl.mode.configure 'markdown', {
+```howl
+howl.mode.configure('markdown', {
   auto_reflow_text: true
-}
+})
 ```
 
 Unlike most other feature, this is not enabled by default, so you have to

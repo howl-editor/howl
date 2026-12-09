@@ -10,11 +10,11 @@ A BufferPopup is a [Popup] that displays the contents of a [Buffer], typically a
 [ActionBuffer] holding [StyledText]. It's shown in an editor using the
 [Editor]'s `show_popup` method:
 
-```moonscript
-buf = howl.ui.ActionBuffer!
-buf\append 'Hello', 'keyword'
-buf\append ' from a popup'
-howl.app.editor\show_popup howl.ui.BufferPopup buf
+```howl
+buf = howl.ui.ActionBuffer()
+buf:append('Hello', 'keyword')
+buf:append(' from a popup')
+howl.app.editor:show_popup(howl.ui.BufferPopup(buf))
 ```
 
 The popup sizes itself to fit the buffer's contents. The size is updated when the

@@ -97,26 +97,26 @@ over the order of preference. For a server Howl doesn't know about, set
 `lsp_server` to a server definition instead, giving its name and the command
 used to start it. To not use language servers at all, set
 `lsp_enabled` to false. You'll typically want to set these for a particular
-mode, for example in your `~/.howl/init.moon`:
+mode, for example in your `~/.howl/init.howl`:
 
-```moonscript
+```howl
 -- use basedpyright for Python
-howl.mode.configure 'python', {
+howl.mode.configure('python', {
   lsp_server: 'basedpyright'
-}
+})
 
 -- use a server Howl doesn't know about for Ruby
-howl.mode.configure 'ruby', {
+howl.mode.configure('ruby', {
   lsp_server: {
-    name: 'my-ruby-server'
+    name: 'my-ruby-server',
     command: 'my-ruby-server --stdio'
   }
-}
+})
 
 -- don't use any language server for Lua
-howl.mode.configure 'lua', {
+howl.mode.configure('lua', {
   lsp_enabled: false
-}
+})
 ```
 
 Both can also be set from within Howl using the `set` command, globally or for
@@ -136,13 +136,13 @@ the name of a known server only needs what it changes, and takes the rest from
 the known server's definition. For example, to run zuban in its mypy
 compatible mode, which doesn't check functions without type annotations:
 
-```moonscript
-howl.mode.configure 'python', {
+```howl
+howl.mode.configure('python', {
   lsp_server: {
-    name: 'zuban'
+    name: 'zuban',
     init_options: { typeCheckingMode: 'mypy' }
   }
-}
+})
 ```
 
 The `init_options` given replace those of the known server's definition, if
@@ -178,15 +178,15 @@ the `modes` it serves (a mode name, or a list of them) and optionally
 `init_options`. The servers for a mode are preferred in the order they're
 registered, and registering a name again replaces that server in its place:
 
-```moonscript
+```howl
 lsp_servers = {
   { name: 'ruby-lsp', command: 'ruby-lsp', modes: 'ruby' },
   { name: 'solargraph', command: 'solargraph stdio', modes: 'ruby' }
 }
-howl.lsp.register_server s for s in *lsp_servers
+howl.lsp.register_server(s) for s in *lsp_servers
 
 unload = ->
-  howl.lsp.unregister_server s.name for s in *lsp_servers
+  howl.lsp.unregister_server(s.name) for s in *lsp_servers
 ```
 
 Users pick a server by its name, so use the name the server is known by, which
@@ -202,11 +202,11 @@ handler returns the variables to set for a project, or nil. It can run
 processes, and servers wait for it before they're started. Saving one of the
 listed files in the project root finds the variables again:
 
-```moonscript
+```howl
 howl.Project.register_environment_provider {
-  name: 'my-env'
+  name: 'my-env',
   files: { 'my-tool.toml' }
-  handler: (project, vars) -> { MY_TOOL_HOME: project.root\join('.my-tool').path }
+  handler: (project, vars) -> { MY_TOOL_HOME: project.root:join('.my-tool').path }
 }
 ```
 

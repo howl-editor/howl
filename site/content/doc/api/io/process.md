@@ -211,16 +211,16 @@ which can for instance be used together with [pump](#pump-on-stdout-on-stderr).
 
 Examples of valid invocations:
 
-```moonscript
-howl.io.Process.open_pipe 'echo "foo bar"'
+```howl
+howl.io.Process.open_pipe('echo "foo bar"')
 
 howl.io.Process.open_pipe {'sh', '-c', 'echo foo >&2' }
 
-howl.io.Process.open_pipe 'pwd', working_directory: '/bin'
+howl.io.Process.open_pipe('pwd', working_directory: '/bin')
 
-howl.io.Process.open_pipe 'env', env: { foo: 'bar' }
+howl.io.Process.open_pipe('env', env: { foo: 'bar' })
 
-howl.io.Process.open_pipe 'cat', stdin: 'give it back!'
+howl.io.Process.open_pipe('cat', stdin: 'give it back!')
 ```
 
 ### execute(cmd, options = {})
@@ -238,20 +238,20 @@ and the process object representing the terminated process.
 
 Examples:
 
-```moonscript
-howl.io.Process.execute 'echo "foo bar"'
+```howl
+howl.io.Process.execute('echo "foo bar"')
 -- =>  "foo bar\n", "", <Process>
 
 howl.io.Process.execute {'sh', '-c', 'echo foo >&2' }
 -- =>  "", "foo\n", "", <Process>
 
-howl.io.Process.execute 'pwd', working_directory: '/bin'
+howl.io.Process.execute('pwd', working_directory: '/bin')
 -- =>  "/bin\n", "", "", <Process>
 
-howl.io.Process.execute 'env', env: { foo: 'bar' }
+howl.io.Process.execute('env', env: { foo: 'bar' })
 -- =>  "foo=bar\n", "", "", <Process>
 
-howl.io.Process.execute 'cat', stdin: 'give it back!'
+howl.io.Process.execute('cat', stdin: 'give it back!')
 -- =>  "give it back!", "", "", <Process>
 ```
 
@@ -279,15 +279,14 @@ and the `read_stderr` flags would collect both stdout and stderr and return
 
 Example:
 
-```moonscript
-p = howl.io.Process cmd: 'echo out; echo err >&2', read_stdout: true, read_stderr: true
-p\pump!
+```howl
+p = howl.io.Process(cmd: 'echo out; echo err >&2', read_stdout: true, read_stderr: true)
+p:pump()
 -- => "out\n", "err\n"
 
-p = howl.io.Process cmd: 'echo out; echo err >&2', read_stdout: true
-p\pump!
+p = howl.io.Process(cmd: 'echo out; echo err >&2', read_stdout: true)
+p:pump()
 -- => "out\n", nil
-
 ```
 
 ### pump_lines ([on_stdout, on_stderr])
@@ -311,15 +310,14 @@ and return (`stdout_lines`, `stderr_lines`) as the return values.
 
 Example:
 
-```moonscript
-p = howl.io.Process cmd: 'echo "one\ntwo|; echo err >&2', read_stdout: true, read_stderr: true
-p\pump!
+```howl
+p = howl.io.Process(cmd: 'echo "one\ntwo|; echo err >&2', read_stdout: true, read_stderr: true)
+p:pump()
 -- => {'one', 'two'}, {'err'}
 
-p = howl.io.Process cmd: 'echo "one\ntwo"; echo err >&2', read_stdout: true
-p\pump!
+p = howl.io.Process(cmd: 'echo "one\ntwo"; echo err >&2', read_stdout: true)
+p:pump()
 -- => {'one', 'two'}, nil
-
 ```
 
 ### send_signal (signal)

@@ -11,6 +11,19 @@ This affects multiple modules, specially `command`, `interact` and
 `command_line`. This document describes how to upgrade from code using the 0.6
 API to 0.7.
 
+## Howlscript
+
+Howl is now written in [Howlscript](https://howlscript.io/), the successor to
+MoonScript made for Howl, and it's the recommended language for configuration
+and bundles: an `init.howl` or a bundle's `.howl` files are loaded wherever
+their `.moon` counterparts are. MoonScript is still supported, so existing code
+needs no conversion, and the examples on this page are MoonScript, as 0.6 code
+was. Should you want to convert, Howlscript's `howlscript-moon-convert` tool
+does most of the work (see
+[Converting from MoonScript](https://howlscript.io/converting/)).
+
+---
+
 ## howl.command
 
 See the [API docs](@/doc/api/command.md).

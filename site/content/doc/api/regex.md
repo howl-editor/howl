@@ -61,11 +61,10 @@ arguments and when returned as result values. In contrast to Lua, offsets are
 considered as character offsets, and not byte offsets. Consider for instance
 the following use of positional captures:
 
-```moonscript
-('å1')\umatch(r'()\\d') -- => 2
+```howl
+('å1'):umatch(r'()\\d') -- => 2
 
-('å1')\match('()%d') -- => 3
-
+('å1'):match('()%d') -- => 3
 ```
 
 Another thing to be aware of is how optional captures are handled by the `regex`
@@ -78,10 +77,10 @@ This expression contains three different captures, but the second of these is
 not required to match. In the case where such a capture does not actually match,
 the corresponding returned match is the empty string, `''`:
 
-```moonscript
-r'(1)(\\w)?(2)'\match '1x2' -- => '1', 'x', '2'
+```howl
+r'(1)(\\w)?(2)':match('1x2') -- => '1', 'x', '2'
 
-r'(1)(\\w)?(2)'\match '12' -- => '1', '', '2'
+r'(1)(\\w)?(2)':match('12') -- => '1', '', '2'
 ```
 
 _See also_:
@@ -95,14 +94,14 @@ _See also_:
 
 Holds the regular expression string used to construct the regular expression.
 
-```moonscript
+```howl
 r('\\d+').pattern -- => '\\d+'
 ```
 ### capture_count
 
 Holds the the number of capturing groups in the regular expression:
 
-```moonscript
+```howl
 r('foo(bar)(\\w+)').capture_count -- => 2
 ```
 
@@ -153,9 +152,9 @@ of the regular expression in `s`. Has the same semantics as Lua's
 [string.gmatch], with the one significant difference that any positional
 captures are returned as character offsets.
 
-```moonscript
-[m for m in r'\\w+'\gmatch 'well hello there'] -- => { 'well', 'hello', 'there' }
-[p for p in r'()\\s+'\gmatch 'ΘΙΚΛ ΞΟΠ ' ] -- => { 5, 9 }
+```howl
+[m for m in r'\\w+':gmatch('well hello there')] -- => { 'well', 'hello', 'there' }
+[p for p in r'()\\s+':gmatch('ΘΙΚΛ ΞΟΠ ') ] -- => { 5, 9 }
 ```
 
 [glib-regex-syntax]: https://developer.gnome.org/glib/stable/glib-regex-syntax.html

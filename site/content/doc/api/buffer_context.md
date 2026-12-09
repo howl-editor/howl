@@ -28,8 +28,8 @@ Holds the [BufferLines] instance associated with this line.
 
 A string containing the current char, if any, or the empty string not available.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = 'HƏllo!'
 context_at(2).next_char -- => 'Ə'
 context_at(7).next_char -- => ''
@@ -39,8 +39,8 @@ context_at(7).next_char -- => ''
 
 A [Chunk] holding the line's text up until the context's position.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = '1 3456 89'
 context_at(5).prefix.text -- => '1 34'
 ```
@@ -50,8 +50,8 @@ context_at(5).prefix.text -- => '1 34'
 A string containing the previous char, if any, or the empty string not
 available.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = 'HƏllo!'
 context_at(3).prev_char -- => 'Ə'
 context_at(1).prev_char -- => ''
@@ -66,8 +66,8 @@ otherwise.
 
 A [Chunk] holding the line's text up starting at the context's position.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = '1 3456 89'
 context_at(5).suffix.text -- => '56 89'
 ```
@@ -76,8 +76,8 @@ context_at(5).suffix.text -- => '56 89'
 
 A [Chunk] holding the token at the context's position.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = '@!?45xx __'
 context_at(1).token.text -- => 'HƏllo'
 context_at(4).token.text -- => '45xx'
@@ -87,8 +87,8 @@ context_at(4).token.text -- => '45xx'
 
 A [Chunk] holding the word at the context's position.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = 'HƏllo, said Mr.Bačon'
 context_at(2).word.text -- => 'HƏllo'
 ```
@@ -97,8 +97,8 @@ context_at(2).word.text -- => 'HƏllo'
 
 A [Chunk] holding the current word up until the context's position.
 
-```moonscript
-b = howl.Buffer!
+```howl
+b = howl.Buffer()
 b.text = 'HƏllo, said Mr.Bačon'
 context_at(3).word.text -- => 'HƏ'
 ```
