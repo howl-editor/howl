@@ -1,0 +1,14 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# A blog article #}
+{% extends "layout.html" %}
+
+{% block main %}
+<div class="article">
+  <div class="date">
+    {{ page.date | date(format='%b %e %Y') }}{% if page.extra.location %}, {{ page.extra.location }}{% endif %}
+  </div>
+  <h1>{{ page.title }}</h1>
+  {{ page.content | safe }}
+</div>
+{% endblock main %}

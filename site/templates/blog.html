@@ -1,0 +1,32 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# The blog's pages of articles, each shown up to its <!-- more --> #}
+{% extends "layout.html" %}
+
+{% block main %}
+<div class="blog_entries">
+  <h1>
+    The Howl blog
+    <a href="{{ get_url(path='blog/feed.xml') }}"><img src="{{ get_url(path='images/blog/feed-icon-28x28.png') }}" alt="Atom feed"></a>
+  </h1>
+
+  {% for article in paginator.pages %}
+  <div class="article">
+    <h2>
+      <span>{{ article.date | date(format='%b %e %Y') }}</span>
+      —
+      {{ article.title }}
+    </h2>
+    {{ article.summary | safe }}
+    <div class="read-more"><a href="{{ article.permalink }}">➥ Read more..</a></div>
+  </div>
+  {% endfor %}
+
+  {% if paginator.number_pagers > 1 %}
+  <ul class="pager">
+    {% if paginator.previous %}<li><a href="{{ paginator.previous }}">Previous page</a></li>{% endif %}
+    {% if paginator.next %}<li><a href="{{ paginator.next }}">Next page</a></li>{% endif %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock main %}

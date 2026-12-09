@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ lang }}">
+  <title>Howl Editor</title>
+  <subtitle>Blog</subtitle>
+  <link rel="self" type="application/atom+xml" href="{{ feed_url | safe }}"/>
+  <link rel="alternate" type="text/html" href="{{ section.permalink | safe }}"/>
+  <updated>{{ last_updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>
+  <id>{{ feed_url | safe }}</id>
+  <author><name>The Howl Developers</name></author>
+  {%- for page in pages %}
+  <entry>
+    <title>{{ page.title }}</title>
+    <published>{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</published>
+    <updated>{{ (page.updated or page.date) | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>
+    <link rel="alternate" type="text/html" href="{{ page.permalink | safe }}"/>
+    <id>{{ page.permalink | safe }}</id>
+    <content type="html" xml:base="{{ page.permalink | escape_xml | safe }}">{{ page.content }}</content>
+  </entry>
+  {%- endfor %}
+</feed>

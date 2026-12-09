@@ -1,5 +1,5 @@
-site/source/versions
-site/**/*.html
-site/**/*.erb
+site/content/versions
+site/content/doc/spec
+site/public
 src/deps/
 *.min.js

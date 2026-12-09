@@ -1,0 +1,34 @@
+# Copyright 2026 The Howl Developers
+# License: MIT (see LICENSE.md at the top-level directory of the distribution)
+#
+# The howl.io website, built by bin/howl-site. The spec pages under content/doc/spec
+# are made from the specs in spec/ by lib/scripts/spec2md.howl.
+
+base_url = "https://howl.io"
+title = "Howl"
+description = "A general purpose, fast and lightweight editor with a keyboard-centric minimalistic user interface"
+compile_sass = true
+# The blog's feed, as it was before Zola: templates/feed.xml
+feed_filenames = ["feed.xml"]
+feed_limit = 6
+
+# The pages hold code like {{1, 2}} and "#{name}", which isn't Tera
+skip_content_templating = ["**/*.md"]
+
+# Pages keep the names of their files, underscores and all, so that the URLs of
+# Middleman's days redirect to them as foo.html -> foo/
+[slugify]
+paths = "safe"
+
+[markdown]
+smart_punctuation = true
+
+[markdown.highlighting]
+theme = "github-light"
+# Howlscript's grammar, which moonscript.tmLanguage.json reuses for the MoonScript
+# examples. data-lang on each pre labels its language
+extra_grammars = ["grammars/howl.tmLanguage.json", "grammars/moonscript.tmLanguage.json"]
+data_attr_position = "pre"
+
+[extra]
+repository = "https://github.com/howl-editor/howl"

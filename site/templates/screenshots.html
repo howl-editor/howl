@@ -1,0 +1,49 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# A theme's screenshots, as thumbnails that screenshots.js shows in full in a popup.
+   The screenshots are listed in the section's [extra] #}
+{% extends "layout.html" %}
+
+{% block title %}Howl :: {{ page.title | capitalize }}{% endblock title %}
+
+{% block javascript %}
+<script src="{{ get_url(path='javascripts/screenshots.js') }}"></script>
+{% endblock javascript %}
+
+{% block main %}
+{% set theme = page.extra.theme %}
+<h1>Howl Screenshots ({{ page.title }})</h1>
+
+<div class="modal" id="screenshot-popup" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button class="close" type="button" data-dismiss="modal" aria-hidden="true">&times;</button>
+        <h4 class="modal-title">Modal title</h4>
+      </div>
+      <div class="modal-body" style="text-align:center">
+        <img class="screenshot-display" alt="" src="{{ get_url(path='images/screenshots/' ~ theme ~ '/buffer-grep.png') }}">
+      </div>
+      <div class="modal-footer">
+        <button class="prev btn btn-default btn-sm" type="button">Prev</button>
+        <button class="next btn btn-default btn-sm" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  {% set shots = get_section(path='screenshots/_index.md', metadata_only=true) %}
+  {% for shot in shots.extra.shots %}
+  {% set title = shot | replace(from='-', to=' ') | capitalize %}
+  <div class="col-sm-6 col-md-3">
+    <div class="thumbnail">
+      <a class="screenshot" href="{{ get_url(path='images/screenshots/' ~ theme ~ '/' ~ shot ~ '.png') }}" data-title="{{ title }}">
+        <img alt="" src="{{ get_url(path='images/screenshots/' ~ theme ~ '/' ~ shot ~ '_tn.png') }}">
+      </a>
+      <h4>{{ title }}</h4>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock main %}

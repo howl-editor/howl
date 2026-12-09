@@ -4,7 +4,7 @@ src/*.o
 src/howl
 *.bc
 *.bak
-site/build/
-site/source/doc/spec/
-site/.bundle/
+site/public/
+site/.zola/
+site/content/doc/spec/
 tmp/

@@ -1,3 +1,0 @@
-#! /bin/sh
-
-exec linkchecker --timeout=5 --no-warnings http://localhost:4567

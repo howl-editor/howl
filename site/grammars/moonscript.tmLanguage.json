@@ -1,0 +1,7 @@
+{
+  "$comment": "MoonScript, highlighted with the Howlscript grammar, which is close enough for the examples. Zola names a grammar by its name, which code blocks give as ```moonscript.",
+  "name": "moonscript",
+  "scopeName": "source.moonscript",
+  "fileTypes": ["moon"],
+  "patterns": [{ "include": "source.howl" }]
+}

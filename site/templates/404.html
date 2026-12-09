@@ -1,0 +1,32 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# The page for a missing page, which bin/howl-site also makes the bucket's error.html #}
+{% extends "base.html" %}
+
+{% block title %}Howl :: Page not found..{% endblock title %}
+
+{% block body %}
+<div class="container">
+  <div class="row">
+    <div class="col-md-6 col-md-offset-2">
+      <img src="{{ get_url(path='images/sad-wolf.png') }}" class="img-responsive" alt="A sad wolf">
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6 col-md-offset-3">
+      <h1 class="text-danger">Page not found</h1>
+      <p>
+        If you reached this page, it probably means that you were trying to follow a
+        link to a page that has not yet been written, most likely from the
+        documentation. Documentation is being added continually, but it will be a while
+        until everything is in place, hence the sad wolf above.
+      </p>
+      <p>
+        If you think that this particular page you were trying to visit really needs to
+        be written now, please open an issue on
+        <a href="{{ config.extra.repository }}/issues">GitHub</a>.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock body %}

@@ -1,0 +1,194 @@
+-- Copyright 2012-2026 The Howl Developers
+-- License: MIT (see LICENSE.md at the top-level directory of the distribution)
+--
+-- Makes the website's spec pages: a Markdown page for each *_spec.howl or
+-- *_spec.moon under <spec dir>, laid out as there under <output dir>, with an
+-- unrendered _index.md for each directory. bin/howl-site runs it before each build.
+--
+-- Usage: ./src/howl --run lib/scripts/spec2md.howl <spec dir> <output dir>
+--
+-- A page has a heading for each `describe`, `context` and `it`, nested in
+-- <div class="spec-group spec-group-N"> by depth, and the code of each as Howlscript.
+-- A `for name in *{a, b}` around them repeats them for each value, with `#{name}` in
+-- their descriptions replaced by it. Comments are left out.
+
+{:File} = howl.io
+append = table.insert
+
+args = {...}
+unless #args == 2
+  io.stderr:write('Usage: spec2md.howl <spec dir> <output dir>\n')
+  os.exit(1)
+
+spec_dir = File(args[1])
+out_dir = File(args[2])
+
+-- Parses a `describe`, `context` or `it` line, as in `it 'does x', (done) ->`, into
+-- its kind, description and any body following the `->` on the same line
+parse_section = (line) ->
+  kind, quote, rest = line:match('^%s*(%a+)%s+([\'"])(.*)$')
+  return nil unless kind == 'describe' or kind == 'context' or kind == 'it'
+  text, after = rest:match('^(.-)' .. quote .. '%s*,%s*(.*)$')
+  return nil unless text
+  body = after:match('^%->%s*(.-)%s*$') or after:match('^%b()%s*%->%s*(.-)%s*$')
+  return nil unless body
+  kind, text, body
+
+-- Parses a spec into a tree of nodes, under a root of indent -1. A node has the kind
+-- of section it is, its description, indent, children and lines of code. A `for`
+-- node has the name and values it repeats its children for
+parse = (contents) ->
+  root = {indent: -1, children: {}, code: {}}
+  stack = {root}
+
+  -- The innermost open node that a line of indent `indent` is inside, and its depth
+  parent_for = (indent) ->
+    for i = #stack, 1, -1
+      return stack[i], i if stack[i].indent < indent
+
+  last = root
+  for line in (contents .. '\n'):gmatch('(.-)\r?\n')
+    continue if line:match('^%s*%-%-')
+    if line:match('^%s*$')
+      append(last.code, '')
+      continue
+
+    indent = #line:match('^%s*')
+    parent, depth = parent_for(indent)
+    kind, text, body = parse_section(line)
+    name, values = line:match('^%s*for%s+([%w_]+)%s+in%s+%*{(.*)}%s*$')
+    if name and parent.kind == 'it'
+      name = nil
+
+    if kind or name
+      -- A section closes the ones at its indent or deeper, while code doesn't, as
+      -- the lines of a long string can have any indent
+      for i = #stack, depth + 1, -1
+        stack[i] = nil
+      node = {:indent, line: #parent.children, children: {}, code: {}}
+      if kind
+        node.kind = kind
+        node.text = text
+        append(node.code, body) if body != ''
+      else
+        node.kind = 'for'
+        node.name = name
+        node.values = [v:match('^%s*[\'"]?(.-)[\'"]?%s*$') for v in values:gmatch('[^,]+')]
+      append(parent.children, node)
+      append(stack, node)
+      last = node
+    else
+      -- Code less indented than the sections around it, as in a long string, goes
+      -- to the innermost one, while code before the first one is left out
+      parent = stack[#stack] if parent == root
+      continue if parent == root
+      prefix = string.rep(' ', parent.indent + 2)
+      line = line:sub(#prefix + 1) if line:sub(1, #prefix) == prefix
+      append(parent.code, line)
+      last = parent
+
+  root
+
+-- Escapes a description for a Markdown heading, where Zola would also take a final
+-- `{...}` for the heading's attributes
+escape = (text) ->
+  escaped = text:gsub('[<>&]', {'<': '&lt;', '>': '&gt;', '&': '&amp;'}):gsub('[\\`*_%[%]{}]', '\\%0')
+  escaped
+
+-- A fenced Howlscript block of `lines`, without the blank lines around them
+code_block = (lines) ->
+  first, last = 1, #lines
+  while first <= last and lines[first] == ''
+    first += 1
+  while last >= first and lines[last] == ''
+    last -= 1
+  return nil if first > last
+
+  code = table.concat([lines[i] for i = first, last], '\n')
+  longest = 2
+  for ticks in code:gmatch('`+')
+    longest = math.max(longest, #ticks)
+  fence = string.rep('`', longest + 1)
+  "#{fence}howl\n#{code}\n#{fence}"
+
+-- Sections come before groups of them, and otherwise keep their order
+sorted = (nodes) ->
+  is_group = (n) -> #n.children > 0
+  copy = [n for n in *nodes]
+  table.sort(copy, (a, b) ->
+    if is_group(a) != is_group(b)
+      return is_group(b)
+    a.line < b.line
+  )
+  copy
+
+-- Adds the Markdown for `node` at `depth` to `out`, with the `#{name}`s in `subst`
+-- replaced in the descriptions. `in_context` is whether its parent is a `context`, and
+-- `title_prefix` goes before the page's title
+emit = (node, out, depth, subst, in_context, title_prefix = '') ->
+  text = node.text
+  if text
+    for name, value in pairs(subst)
+      text = text:gsub('#{' .. name .. '}', (-> value))
+
+  if node.kind == 'for'
+    for value in *node.values
+      inner = {k, v for k, v in pairs(subst)}
+      inner[node.name] = value
+      for child in *sorted(node.children)
+        emit(child, out, depth, inner, in_context, title_prefix)
+    return
+
+  code = code_block(node.code)
+  if #node.children == 0
+    append(out, "#### #{escape(text)}")
+    append(out, code) if code
+    return
+
+  append(out, "<div class=\"spec-group spec-group-#{depth}\">\n")
+  heading = escape(text)
+  level = math.min(depth, 6)
+  if depth == 1
+    heading = title_prefix .. heading
+  elseif node.kind == 'context'
+    level = 3
+    heading = ".. #{heading}" if in_context
+    heading = "(#{heading})" unless heading:match('^%(')
+  append(out, "#{string.rep('#', level)} #{heading}")
+  append(out, code) if code
+  for child in *sorted(node.children)
+    emit(child, out, depth + 1, subst, node.kind == 'context')
+  append(out, '</div>')
+
+toml_string = (s) -> '"' .. s:gsub('\\', '\\\\'):gsub('"', '\\"') .. '"'
+
+write_section = (dir, title) ->
+  dir:mkdir_p() unless dir.exists
+  index = dir:join('_index.md')
+  return if index.exists
+  index.contents = "+++\ntitle = #{toml_string(title)}\nrender = false\nsort_by = \"slug\"\n+++\n"
+
+specs = spec_dir:find(filter: (f) -> not f.is_directory and not f.basename:match('_spec%.[hm]o[ow][nl]$'))
+table.sort(specs, (a, b) -> a.path < b.path)
+
+write_section(out_dir, 'Specs')
+for spec in *specs
+  continue if spec.is_directory
+  rel = spec:relative_to_parent(spec_dir)
+  rel_dir = rel:match('^(.*)/[^/]*$')
+  package = 'howl.'
+  dir = out_dir
+  if rel_dir
+    package = "howl.#{rel_dir:gsub('/', '.')}."
+    for part in rel_dir:gmatch('[^/]+')
+      dir = dir:join(part)
+      write_section(dir, part)
+
+  root = parse(spec.contents)
+  if #root.children > 0
+    out = {}
+    for top in *root.children
+      emit(top, out, 1, {}, false, escape(package))
+    title = "Spec - #{package}#{root.children[1].text}"
+    page = dir:join(spec.basename:gsub('%.[^.]+$', '') .. '.md')
+    page.contents = "+++\ntitle = #{toml_string(title)}\n+++\n\n#{table.concat(out, '\n\n')}\n"

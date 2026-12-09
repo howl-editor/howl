@@ -1,0 +1,105 @@
+#! /bin/sh
+#
+# Copyright 2026 The Howl Developers
+# License: MIT (see LICENSE.md at the top-level directory of the distribution)
+#
+# Builds the howl.io website in site/ with Zola, downloaded into site/.zola on first use.
+#
+#   howl-site [build]     builds it into site/public
+#   howl-site serve       serves it on http://127.0.0.1:1111, rebuilding on changes
+#   howl-site check       builds it and checks its external links too
+#   howl-site deploy      builds it and syncs it to the howl.io S3 bucket
+#
+# Further arguments go to Zola, or for deploy to the AWS CLI, as in
+# `howl-site deploy --dryrun`. Zola checks internal links and their anchors on every
+# build, so link pages with `@/doc/api/buffer.md#anchor`.
+#
+# The spec pages under site/content/doc/spec are made from the specs in spec/ each time
+# this runs, by lib/scripts/spec2md.howl, so this needs a built Howl and a display.
+# `serve` doesn't remake them as specs change.
+#
+# Deploying uses the AWS profile `howl` unless AWS_PROFILE names another.
+
+set -eu
+
+. "$(dirname "$0")/_howl_env.sh"
+
+SITE=$ROOT/site
+ZOLA=$SITE/.zola/zola
+ZOLA_VERSION=0.23.6
+BUCKET=howl.io
+REGION=eu-west-1
+
+fail() {
+  echo "howl-site: $*" >&2
+  exit 1
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$1" | cut -d ' ' -f 1
+  else
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+  fi
+}
+
+# Downloads the Zola release that builds the site, unless it's there already. Zola's
+# releases still break sites, so everyone uses this one
+setup_zola() {
+  [ "$("$ZOLA" --version 2>/dev/null || true)" = "zola $ZOLA_VERSION" ] && return
+
+  # The release for this platform, and its SHA-256
+  case $(uname -s)-$(uname -m) in
+    Linux-x86_64) set -- x86_64-unknown-linux-musl 7d77a4220a4f699cba2fc0e0c7859f780e887e269159ad4fab90e11ea16c906f ;;
+    Linux-aarch64 | Linux-arm64) set -- aarch64-unknown-linux-gnu 266448fffbf7c7004ca399d0e76dd699541771096d8a42aede98cebe2a029d02 ;;
+    Darwin-x86_64) set -- x86_64-apple-darwin 79a4d0ab51a4d863c068e6e594c6fce36f0aa17429a414ea63066f5910d14460 ;;
+    Darwin-arm64) set -- aarch64-apple-darwin cbffbd29b3f59c3f52633507c8cb945a7a02d8b1399b43b235f5932912297aa3 ;;
+    *) fail "no Zola release for $(uname -s) $(uname -m); install Zola $ZOLA_VERSION as $ZOLA" ;;
+  esac
+
+  echo "howl-site: downloading Zola $ZOLA_VERSION"
+  dest=$(dirname "$ZOLA")
+  mkdir -p "$dest"
+  tarball=$dest/zola-v$ZOLA_VERSION-$1.tar.gz
+  curl -sSfL --connect-timeout 20 --retry 3 \
+    "https://github.com/getzola/zola/releases/download/v$ZOLA_VERSION/zola-v$ZOLA_VERSION-$1.tar.gz" -o "$tarball"
+  if [ "$(sha256 "$tarball")" != "$2" ]; then
+    rm -f "$tarball"
+    fail "the Zola download doesn't have the expected SHA-256"
+  fi
+  tar -xzf "$tarball" -C "$dest" zola
+  rm -f "$tarball"
+}
+
+build() {
+  "$ZOLA" --root "$SITE" build "$@"
+  # The bucket's error document
+  cp "$SITE/public/404.html" "$SITE/public/error.html"
+}
+
+[ $# -gt 0 ] || set -- build
+command=$1
+shift
+case $command in
+  build | serve | check) ;;
+  deploy) command -v aws >/dev/null || fail "deploying needs the AWS CLI" ;;
+  *) fail "unknown command '$command' (build, serve, check or deploy)" ;;
+esac
+
+setup_zola
+rm -rf "$SITE/content/doc/spec"
+"$HOWL" --run "$ROOT/lib/scripts/spec2md.howl" --no-profile "$ROOT/spec" "$SITE/content/doc/spec"
+
+case $command in
+  build) build "$@" ;;
+  serve) exec "$ZOLA" --root "$SITE" serve "$@" ;;
+  check) exec "$ZOLA" --root "$SITE" check "$@" ;;
+  deploy)
+    build
+    export AWS_PROFILE="${AWS_PROFILE:-howl}"
+    # Every page is made anew, so everything is uploaded, and the Cache-Control set,
+    # each time. --delete takes away what the build no longer has
+    exec aws s3 sync "$SITE/public" "s3://$BUCKET" --delete --region "$REGION" \
+      --cache-control 'max-age=1800' "$@"
+    ;;
+esac

@@ -119,7 +119,7 @@ screenshots = {
     ->
       open_files {
         'lib/howl/application.howl'
-        'site/source/doc/index.haml'
+        'site/templates/doc_index.html'
         'lib/howl/command.howl'
       }
 
@@ -299,7 +299,7 @@ screenshots = {
     ->
       open_files {
         'lib/howl/application.howl'
-        'site/source/doc/index.haml'
+        'site/templates/doc_index.html'
         'lib/howl/command.howl'
       }
       dispatch.launch(-> command.run('switch-buffer'))

@@ -1,0 +1,59 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# The shell of every page. The body gets classes for the first two components of the
+   page's path, as in "doc doc_api", which the CSS keys on #}
+{# the 404 page has neither page nor section, nor a current_path #}
+{% set doc = page or section or {} %}
+{% set path = current_path or '' %}
+{% set parts = path | trim(pat='/') | split(pat='/') %}
+{% set body_class = parts[0] %}
+{% if parts | length > 1 %}{% set body_class = body_class ~ ' ' ~ parts[0] ~ '_' ~ parts[1] %}{% endif %}
+{% if path == '/' %}{% set body_class = 'index' %}{% endif %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="{{ config.description }}">
+  <meta name="author" content="Nils Nordman">
+  <link rel="shortcut icon" href="{{ get_url(path='images/howl.png') }}">
+  <title>{% block title %}Howl :: {{ doc.title or 'Editor' }}{% endblock title %}</title>
+  <link rel="stylesheet" href="{{ get_url(path='stylesheets/bootstrap.min.css') }}">
+  {% if path is starting_with(pat='/versions/') %}<link rel="stylesheet" href="{{ get_url(path='stylesheets/syntax.css') }}">{% endif %}
+  <link rel="stylesheet" href="{{ get_url(path='stylesheets/howl.css') }}">
+  <link rel="alternate" type="application/atom+xml" title="The Howl blog" href="{{ get_url(path='blog/feed.xml') }}">
+  <script src="https://code.jquery.com/jquery-1.12.3.min.js"></script>
+  <script src="{{ get_url(path='javascripts/bootstrap.min.js') }}"></script>
+  {% block javascript %}{% endblock javascript %}
+  <link href="https://fonts.googleapis.com/css?family=Josefin+Slab" rel="stylesheet" type="text/css">
+  <link href="https://fonts.googleapis.com/css?family=Open+Sans+Condensed:700" rel="stylesheet" type="text/css">
+</head>
+<body class="{{ body_class }}">
+  <div class="navbar">
+    <ul class="nav nav-pills">
+      <li><a href="{{ get_url(path='@/_index.md') }}">HOWL</a></li>
+      <li><a href="{{ get_url(path='@/doc/_index.md') }}">DOCS</a></li>
+      <li><a href="{{ get_url(path='@/blog/_index.md') }}">BLOG</a></li>
+    </ul>
+  </div>
+  <div class="content">
+    {% block body %}{% endblock body %}
+  </div>
+  <div class="footer text-muted">
+    <div class="container">
+      <div class="row">
+        <a href="{{ get_url(path='@/_index.md') }}">
+          <img src="{{ get_url(path='images/howl.png') }}" width="50" height="50" class="footer-logo" alt="Howl">
+        </a>
+        <div class="footer-blurb">
+          <div>The Howl editor.</div>
+          <div>
+            Copyright 2012-{{ now() | date(format='%Y') }}
+            <a class="alert-link" href="{{ config.extra.repository }}/contributors">The Howl Developers.</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

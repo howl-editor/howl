@@ -1,0 +1,33 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# A page under breadcrumbs: Home, then the sections above it, linked when they're
+   pages of their own (`index = true` in their [extra]), then the page itself #}
+{% extends "base.html" %}
+
+{% block body %}
+<div class="breadcrumbs">
+  <div class="container">
+    <div class="row">
+      <ol class="breadcrumb">
+        <li><a href="{{ get_url(path='@/_index.md') }}">Home</a></li>
+        {% set doc = page or section %}
+        {% for ancestor in doc.ancestors %}
+        {% if not loop.first %}
+        {% set s = get_section(path=ancestor, metadata_only=true) %}
+        {% if s.extra.index %}
+        <li><a href="{{ s.permalink }}">{{ s.title }}</a></li>
+        {% else %}
+        <li>{{ s.title }}</li>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+        <li>{{ doc.title }}</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  {% block main %}{% endblock main %}
+</div>
+{% endblock body %}

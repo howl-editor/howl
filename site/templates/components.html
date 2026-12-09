@@ -1,0 +1,77 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+
+{# A table of contents for a page's toc, with a group for each h2 listing its h3s.
+   Entries leave out the argument lists of API headings, as in "get (url)" #}
+{% component toc(toc: array, title: string) %}
+<div class="toc">
+  <div class="toc-title"><span>{{ title }}</span></div>
+  <div class="toc-entries">
+    {% for top in toc %}
+    {% set groups = top.children if top.level == 1 else [top] %}
+    {% for h2 in groups %}
+    <div class="toc-group">
+      <a href="#{{ h2.id }}" class="toc-group-header">{{ h2.title | split(pat='(') | first | trim }}</a>
+      {% for h3 in h2.children %}
+      <li><a href="#{{ h3.id }}">{{ h3.title | split(pat='(') | first | trim }}</a></li>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+{% endcomponent toc %}
+
+{# The manuals' picker for the theme of their screenshots, which manual.js shows #}
+{% component theme_selector() %}
+<div class="howl-theme-selector" style="display:none">
+  <div class="dropdown">
+    <button id="themeLabel" class="btn btn-default btn-sm" type="button" data-toggle="dropdown">
+      Select theme for pictures..
+      <span class="caret"></span>
+    </button>
+    <ul class="dropdown-menu" role="menu" aria-labelledby="themeLabel">
+      {% set themes = get_section(path='screenshots/_index.md') %}
+      {% for theme in themes.pages %}
+      <li role="presentation">
+        <a class="set-howl-theme" role="menuitem" href="#" data-key="{{ theme.extra.theme }}">{{ theme.extra.name }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endcomponent theme_selector %}
+
+{# The documents of one module on the documentation's front page: the pages of the
+   section at `path` (as in "doc/api/ui/_index.md"). `top` is the path of the module
+   howl's section, as in "/doc/api/" #}
+{% component module(path: string, top: string) %}
+{% set s = get_section(path=path) %}
+{% if s.pages %}
+{% set sub = s.path | trim_start(pat=top) | trim(pat='/') %}
+<div class="module">
+  <h3><small>Module:</small> howl{% if sub %}.{{ sub | replace(from='/', to='.') }}{% endif %}</h3>
+  {% for doc in s.pages %}
+  <h4><a href="{{ doc.permalink }}">{{ doc.title }}</a></h4>
+  {% endfor %}
+</div>
+{% endif %}
+{% endcomponent module %}
+
+{# The documents of section `path` and the sections below it, three levels deep, by
+   module #}
+{% component modules(path: string, top: string) %}
+{{<module path top />}}
+{% set s = get_section(path=path, metadata_only=true) %}
+{% for sub in s.subsections %}
+{{<module path={sub} top />}}
+{% set s = get_section(path=sub, metadata_only=true) %}
+{% for subsub in s.subsections %}
+{{<module path={subsub} top />}}
+{% set s = get_section(path=subsub, metadata_only=true) %}
+{% for subsubsub in s.subsections %}
+{{<module path={subsubsub} top />}}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endcomponent modules %}

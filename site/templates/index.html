@@ -1,0 +1,93 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# The home page #}
+{% extends "base.html" %}
+
+{% block body %}
+<div class="heading-box">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12">
+        <div class="logo center">
+          <img src="{{ get_url(path='images/howl.png') }}" class="image-responsive" width="130" alt="Howl">
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-lg-12 text-center">
+        <h1 class="title">The Howl Editor</h1>
+        <div class="lead">
+          <p>
+            A general purpose, fast and lightweight editor with a
+            keyboard-centric minimalistic user interface.
+          </p>
+          <p>Built on LuaJIT and fully programmable using Lua, Moonscript or Howlscript.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screenshots-box">
+  <div class="container">
+    <div class="row">
+      {% for theme in ['monokai', 'tomorrow-night-blue', 'solarized-light', 'steinom', 'blueberry-blend', 'dracula'] %}
+      <div class="col-xs-2">
+        <a href="{{ get_url(path='@/screenshots/' ~ theme ~ '.md') }}">
+          <img src="{{ get_url(path='images/screenshots/' ~ theme ~ '/buffer-structure_tn.png') }}" alt="Howl with the {{ theme }} theme">
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row spaced-box">
+    <div class="col-lg-4">
+      <h2>What is it?</h2>
+      <p>
+        Howl is a general purpose editor that aims to be both lightweight and fully
+        customizable. It is built on top of the very fast
+        <a href="http://luajit.org">LuaJIT</a> runtime, and can be extended in
+        <a href="http://www.lua.org">Lua</a>, <a href="http://www.moonscript.org">Moonscript</a>
+        or <a href="https://howlscript.io/reference/">Howlscript</a>.
+        It has a minimalistic UI driven mainly by the keyboard.
+      </p>
+      <a class="btn btn-primary" href="{{ get_url(path='@/about.md') }}">More about Howl &raquo;</a>
+    </div>
+
+    <div class="col-lg-4">
+      <h2>Try it out!</h2>
+      <p>
+        The last official release of Howl, <a href="{{ get_url(path='@/getit.md') }}">version 0.6</a>,
+        was released on 2019-04-05, which was quite some time ago.
+      </p>
+      <p>
+        However, the <a href="{{ config.extra.repository }}/tree/master">master branch on GitHub</a>
+        contains an unreleased version targeting Gtk-4 and is where any recent development will happen.
+      </p>
+      <p>
+        Howl is released under
+        the <a href="http://opensource.org/licenses/MIT">MIT</a> license.
+        Howl is developed on Linux and should build cleanly at least on Linux,
+        FreeBSD and OpenBSD. Porting to other operating systems should be possible.
+      </p>
+      <a class="btn btn-primary" href="{{ get_url(path='@/getit.md') }}">Download &amp; install &raquo;</a>
+    </div>
+
+    <div class="col-lg-4">
+      <h2>Latest News</h2>
+      {% set blog = get_section(path='blog/_index.md') %}
+      {% for article in blog.pages[:3] %}
+      <div class="news-item">
+        <span class="date">{{ article.date | date(format='%b %e, %Y') }}</span>
+        <span class="title"><a href="{{ article.permalink }}">{{ article.title }}</a></span>
+      </div>
+      {% endfor %}
+      <p></p>
+      <a class="btn btn-primary" href="{{ get_url(path='@/blog/_index.md') }}">More blog entries &raquo;</a>
+    </div>
+  </div>
+</div>
+{% endblock body %}

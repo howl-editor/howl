@@ -1,0 +1,38 @@
+{# Copyright 2026 The Howl Developers
+   License: MIT (see LICENSE.md at the top-level directory of the distribution) #}
+{# A page of its own, or of the documentation. Documentation pages other than specs get
+   a table of contents after their title, and the manuals, current and 0.6, a picker
+   for the theme of their screenshots. The argument lists in the headings of API and
+   spec pages, as in "get (url)", are greyed out #}
+{% extends "layout.html" %}
+
+{% block javascript %}
+{% if page.path is starting_with(pat='/doc/manual/') or page.path is starting_with(pat='/versions/') %}
+<script src="{{ get_url(path='javascripts/manual.js') }}"></script>
+{% endif %}
+{% endblock javascript %}
+
+{% block main %}
+{% set path = page.path %}
+{% set is_doc = path is starting_with(pat='/doc/') or path is starting_with(pat='/versions/') %}
+{% set content = page.content %}
+{% if '/api/' in path or '/spec/' in path %}
+{% set content = content | regex_replace(pattern='(<h[23] id="[^"]*">[^<(]*)([(][^<]*[)])(</h[23]>)', rep='$1<span class="arg-list">$2</span>$3') %}
+{% endif %}
+{% if path is starting_with(pat='/doc/manual/') or path is starting_with(pat='/versions/') %}
+{{<theme_selector />}}
+{% endif %}
+{% if is_doc and '/spec/' not in path and page.toc %}
+{% set halves = content | split(pat='</h1>') %}
+{% if halves | length > 1 %}
+{{ halves[0] | safe }}</h1>
+{{<toc toc={page.toc} title={page.toc[0].title} />}}
+{{ halves[1:] | join(sep='</h1>') | safe }}
+{% else %}
+{{<toc toc={page.toc} title="INDEX" />}}
+{{ content | safe }}
+{% endif %}
+{% else %}
+{{ content | safe }}
+{% endif %}
+{% endblock main %}
