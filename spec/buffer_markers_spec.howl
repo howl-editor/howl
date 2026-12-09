@@ -61,6 +61,17 @@ describe 'BufferMarkers', ->
       assert.same adjusted, markers:at(2)
       assert.same {}, markers:at(3)
 
+  describe 'at(offset, selector)', ->
+    it 'returns only the markers matching <selector> when given', ->
+      buffer.text = 'åäö'
+      markers:add {
+        {name: 'one', start_offset: 1, end_offset: 3},
+        {name: 'two', start_offset: 2, end_offset: 3},
+      }
+      assert.same {'one', 'two'}, names(markers:at(2))
+      assert.same {'two'}, names(markers:at(2, name: 'two'))
+      assert.same {}, markers:at(1, name: 'two')
+
   describe 'for_range(start_offset, end_offset)', ->
     it 'returns all markers that intersects with the specified span', ->
       buffer.text = 'åäö€ᛖ'

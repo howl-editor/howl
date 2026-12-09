@@ -49,6 +49,14 @@ describe 'highlight', ->
     assert.same { 'highlight_bar' }, highlight.at_pos(buffer, 1)
     assert.same {}, highlight.at_pos(buffer, 5)
 
+  it '.at_pos(buffer, pos) leaves out markers that are not highlights', ->
+    highlight.define('highlight_bar', type: highlight.UNDERLINE, color: '#334455')
+    buffer = Buffer {}
+    buffer.text = 'hƏllo'
+    buffer.markers:add { {name: 'other', flair: 'other_flair', start_offset: 1, end_offset: 3} }
+    highlight.apply('highlight_bar', buffer, 2, 2)
+    assert.same { 'highlight_bar' }, highlight.at_pos(buffer, 2)
+
   describe '.remove_all(name, buffer)', ->
     it 'removes all highlights with <name> in <buffer>', ->
       highlight.define('foo', type: highlight.UNDERLINE, color: '#334455')

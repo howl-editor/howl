@@ -55,7 +55,7 @@ class BufferMarkers
     @markers:add(markers)
 
   at: (offset, selector) =>
-    @for_range(offset, offset + 1)
+    @for_range(offset, offset + 1, selector)
 
   for_range: (start_offset, end_offset, selector) =>
     start_offset = @a_buffer:byte_offset(start_offset)
